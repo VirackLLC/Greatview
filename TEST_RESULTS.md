@@ -1,5 +1,13 @@
 # Owner photo manager verification
 
+## Production release preparation
+
+The website editor was reconciled with the newer production photo-limit removal. The frontend, preview, and SQL retain the absence of fixed gallery/service-album photo counts.
+
+- Re-ran 25 unit/API tests, isolated PostgreSQL policy checks (including 1,500 service photos and 100 gallery photos), 33 regression browser checks, 45 website-editor browser checks, and the Vercel build: passed.
+- A read-only readiness check using the live site's public config found that `get_site_draft` returned HTTP 404 / `PGRST202` (function absent from the schema cache). The production branch update was therefore held to avoid locking users out of the new editor.
+- This readiness check did not inspect installed SQL definitions, access a signed-in production session, change database content, or send emails. Apply the documented database upgrade before completing the code release.
+
 ## Website-editor extension verification
 
 Executed for the current extension:

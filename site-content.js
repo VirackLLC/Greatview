@@ -156,7 +156,7 @@ window.addEventListener('message', event => {
   if (validateWebsite(website) || validateServices(incoming.services) || validateServiceArea(incoming.serviceArea) || validateLicense(incoming.license)) return;
   if ((incoming.hero !== null && !validAssetUrl(incoming.hero)) ||
     (incoming.featured !== null && !validAssetUrl(incoming.featured)) ||
-    !Array.isArray(incoming.gallery) || incoming.gallery.length > 80 ||
+    !Array.isArray(incoming.gallery) ||
     incoming.gallery.some(photo => !photo || !validAssetUrl(photo.url) || typeof photo.title !== 'string')) return;
   const originalServices = incoming.services;
   if (!Array.isArray(originalServices) || !Array.isArray(incoming.gallery)) return;
