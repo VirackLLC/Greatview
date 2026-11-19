@@ -121,6 +121,7 @@ try {
       await expect(page.locator('#gallery-photos .photo-card')).toHaveCount(10);
       await expect(page.locator('#featured-photos .photo-card')).toHaveCount(1);
       expect(await page.locator('#main-photos img').first().getAttribute('src')).toBe(state.content.hero);
+      await page.locator('#main-photos img').first().scrollIntoViewIfNeeded();
       await expect.poll(() => page.locator('#main-photos img').first().evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await expect(page.locator('#save')).toBeVisible();
@@ -228,9 +229,10 @@ try {
     await page.locator('[data-service-id="service-4"]').getByRole('button', { name: 'Delete Irrigation' }).click();
     await expect(page.locator('#services-list .service-admin-card')).toHaveCount(5);
 
+    page.once('dialog', dialog => dialog.accept());
     await page.locator('#save').click();
     await check(`${name}: Save publishes photos, services, service area, and license`, async () => {
-      await expect(page.locator('#save-status')).toContainText('Saved!');
+      await expect(page.locator('#save-status')).toContainText('Published.');
       expect(state.saves).toBe(1);
       expect(state.content.gallery.length).toBe(12);
       expect(state.content.hero).toBe(state.content.gallery.at(-1).url);
@@ -308,8 +310,10 @@ try {
       await expect(page.locator('#services-grid > .service-public-card')).toHaveCount(5);
       await expect(page.locator('#services-grid img')).toHaveCount(0);
       await expect(page.locator('#gallery')).toBeHidden();
-      await expect(page.locator('#homepage-cover')).toHaveCount(0);
-      await expect(page.locator('#featured-project-photo')).toHaveCount(0);
+      await expect(page.locator('#homepage-cover')).toBeHidden();
+      await expect(page.locator('#homepage-cover')).not.toHaveAttribute('src', /.+/);
+      await expect(page.locator('#featured-project-photo')).toBeHidden();
+      await expect(page.locator('#featured-project-photo')).not.toHaveAttribute('src', /.+/);
       await expect(page.locator('#business-license')).toBeHidden();
     });
     expect(failures, `${name}: no page JavaScript errors`).toEqual([]);

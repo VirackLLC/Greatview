@@ -10,7 +10,7 @@ body {
 }
 
 h1, h2, h3, h4, h5, .font-serif {
-    font-family: 'Playfair Display', serif;
+    font-family: var(--site-heading-font, 'Playfair Display', serif);
 }
 
 .text-copper { color: var(--copper); }

@@ -104,6 +104,78 @@
         <p id="account-status" class="status-message" role="status" aria-live="polite"></p>
       </section>
 
+      <section class="content-section website-editor-section" aria-labelledby="website-editor-title">
+        <div class="section-heading">
+          <span class="section-number">01</span>
+          <div>
+            <h2 id="website-editor-title">Website Editor</h2>
+            <p>Make a change here, then check it in the preview before it goes live.</p>
+          </div>
+        </div>
+        <div class="website-editor-grid">
+          <div class="website-editor-controls">
+            <section class="editor-subsection" aria-labelledby="brand-title">
+              <h3 id="brand-title">Brand</h3>
+              <div class="brand-logo-row">
+                <div class="brand-logo-preview-wrap">
+                  <img id="brand-logo-preview" alt="" hidden>
+                  <span id="brand-logo-empty" class="brand-logo-empty" hidden>No logo</span>
+                </div>
+                <div class="brand-logo-actions">
+                  <button id="choose-brand-logo" class="button button-secondary upload-logo-button" type="button">Upload or replace logo</button>
+                  <button id="remove-brand-logo" class="button button-quiet" type="button">Remove logo</button>
+                  <p class="field-hint">Square image works best; your upload is safely resized before storage.</p>
+                  <progress id="brand-logo-progress" max="100" value="0" aria-label="Logo upload progress" hidden></progress>
+                  <p id="brand-logo-status" class="field-hint" role="status" aria-live="polite"></p>
+                </div>
+              </div>
+              <input id="brand-logo-upload" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" hidden>
+              <div class="field-group">
+                <label for="brand-company-name">Company name</label>
+                <input id="brand-company-name" type="text" maxlength="100" autocomplete="organization">
+              </div>
+              <div class="field-group">
+                <label for="brand-palette">Website colors</label>
+                <select id="brand-palette"></select>
+              </div>
+              <div class="field-group">
+                <label for="brand-fonts">Font pairing</label>
+                <select id="brand-fonts"></select>
+              </div>
+            </section>
+            <section class="editor-subsection" aria-labelledby="contact-title">
+              <h3 id="contact-title">Contact details</h3>
+              <div class="field-group"><label for="brand-phone">Phone number</label><input id="brand-phone" type="tel" maxlength="30" autocomplete="tel"></div>
+              <div class="field-group"><label for="brand-email">Email address</label><input id="brand-email" type="email" maxlength="160" autocomplete="email"></div>
+              <p class="field-hint">These update the website’s contact links. Form messages continue to the existing business inbox.</p>
+            </section>
+            <section class="editor-subsection" aria-labelledby="section-control-title">
+              <h3 id="section-control-title">Page sections</h3>
+              <p class="field-hint">Show, hide, or reorder the existing homepage sections.</p>
+              <div id="section-controls" class="section-controls"></div>
+              <p class="protected-note">Header, hero, license details, contact form, and footer structure stay in place.</p>
+            </section>
+          </div>
+          <section class="website-text-panel" aria-labelledby="page-copy-title">
+            <h3 id="page-copy-title">Page text</h3>
+            <p class="field-hint">Plain text only. Existing wording and layout stay protected.</p>
+            <div id="website-fields"></div>
+          </section>
+        </div>
+        <section class="preview-panel" aria-labelledby="preview-title">
+          <div class="preview-heading">
+            <div><h3 id="preview-title">Preview your changes</h3><p id="preview-status" class="field-hint">Preview shows your current working copy, not the live website.</p></div>
+            <div class="preview-size-controls" role="group" aria-label="Preview size">
+              <button id="preview-desktop" class="button button-secondary is-selected" type="button" aria-pressed="true">Desktop</button>
+              <button id="preview-mobile" class="button button-secondary" type="button" aria-pressed="false">Mobile</button>
+            </div>
+          </div>
+          <div id="preview-frame-wrap" class="preview-frame-wrap">
+            <iframe id="website-preview" title="Website preview of your current edits" src="/?editor-preview=1" loading="lazy"></iframe>
+          </div>
+        </section>
+      </section>
+
       <section class="content-section" aria-labelledby="main-photos-title">
         <div class="section-heading">
           <span class="section-number">01</span>
@@ -195,14 +267,18 @@
           </div>
         </form>
       </section>
-      <p id="save-summary" class="save-summary" aria-live="polite"></p>
+      <div class="publish-state" aria-live="polite">
+        <span class="publish-state-live"><strong>Live website</strong><span>Published version stays visible to customers.</span></span>
+        <span class="publish-state-draft"><strong id="draft-status">No private draft</strong><span id="save-summary">Your live website is up to date.</span></span>
+      </div>
 
       <div class="save-bar" id="save-bar">
         <div class="save-bar-inner">
-          <span class="save-caption">Your website updates only after you save.</span>
+          <span class="save-caption">Save a private draft first. Publish when everything looks right.</span>
           <div class="save-actions">
-            <button id="discard" class="button button-quiet" type="button">Undo changes</button>
-            <button id="save" class="button button-primary" type="button">Save changes <span aria-hidden="true">→</span></button>
+            <button id="discard" class="button button-quiet" type="button">Discard draft</button>
+            <button id="save-draft" class="button button-secondary" type="button">Save draft</button>
+            <button id="save" class="button button-primary" type="button">Publish changes <span aria-hidden="true">→</span></button>
           </div>
         </div>
         <p id="save-status" class="save-status" role="status" aria-live="polite"></p>
@@ -236,7 +312,7 @@
         <button id="delete-photo" class="button button-danger button-full" type="button">Delete photo</button>
       </div>
     </div>
-    <p class="dialog-footnote">Photo changes will be saved when you choose Save changes.</p>
+    <p class="dialog-footnote">Save a private draft to keep your photo changes, then choose Publish changes when ready.</p>
   </dialog>
 
   <input id="photo-upload" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" hidden multiple>

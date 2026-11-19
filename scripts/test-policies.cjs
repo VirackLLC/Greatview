@@ -16,11 +16,21 @@ try {
   run('initdb', ['-D', database, '-A', 'trust', '-U', 'runner', '--no-locale', '--encoding=UTF8']);
   run('pg_ctl', ['-D', database, '-l', path.join(directory, 'postgres.log'), '-o', `-k ${directory} -p 55439 -c listen_addresses=''`, '-w', 'start']);
   started = true;
-  for (const file of ['tests/policy-fixture.sql', 'supabase/setup.sql']) run('psql', ['-v', 'ON_ERROR_STOP=1', '-f', file]);
+  for (const file of ['tests/policy-fixture.sql', 'supabase/setup.sql', 'supabase/website-editor.sql']) run('psql', ['-v', 'ON_ERROR_STOP=1', '-f', file]);
   const seed = spawnSync(process.execPath, ['scripts/print-seed.mjs'], { encoding: 'utf8' });
   if (seed.status) throw new Error('Seed generation failed');
   run('psql', ['-v', 'ON_ERROR_STOP=1'], seed.stdout);
   run('psql', ['-v', 'ON_ERROR_STOP=1', '-f', 'tests/policies.sql']);
+  const editorSeed = spawnSync(process.execPath, ['--input-type=module', '-e', `
+    import {readFileSync} from 'node:fs';
+    import {initialContent} from './shared/content.mjs';
+    import {defaultWebsite} from './shared/website-editor.mjs';
+    const doc={...initialContent(JSON.parse(readFileSync('data.json','utf8'))),website:defaultWebsite()};
+    console.log("create table public.test_editor_seed(doc jsonb); grant select on public.test_editor_seed to authenticated; insert into public.test_editor_seed values ($seed$"+JSON.stringify(doc)+"$seed$::jsonb);");
+  `], { encoding: 'utf8' });
+  if (editorSeed.status) throw new Error('Website editor seed generation failed');
+  run('psql', ['-v', 'ON_ERROR_STOP=1'], editorSeed.stdout);
+  run('psql', ['-v', 'ON_ERROR_STOP=1', '-f', 'tests/website-editor-policies.sql']);
   console.log('Real PostgreSQL authorization and publishing checks passed. No external database was used.');
 } finally {
   if (started) spawnSync('pg_ctl', ['-D', database, '-m', 'immediate', '-w', 'stop'], { stdio: 'inherit' });

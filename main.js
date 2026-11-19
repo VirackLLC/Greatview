@@ -9,6 +9,7 @@ let lightboxItems = [];
 let lightboxIndex = 0;
 
 document.addEventListener('DOMContentLoaded', async () => {
+    const editorPreview = new URLSearchParams(location.search).get('editor-preview') === '1';
     lucide.createIcons();
     gsap.registerPlugin(ScrollTrigger);
 
@@ -48,11 +49,19 @@ document.addEventListener('DOMContentLoaded', async () => {
         renderGallery(getFallbackGallery());
     }
 
+    window.addEventListener('greatview-preview-content', event => {
+        const snapshot = event.detail;
+        renderServices(snapshot.services);
+        renderServiceOptions(snapshot.services);
+        renderGallery(snapshot.gallery);
+    });
+    if (editorPreview && parent !== window) parent.postMessage({ type: 'greatview-preview-ready' }, location.origin);
 
 const modalForm = document.getElementById('modal-quote-form');
 
 modalForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (editorPreview) return;
 
     const btn = modalForm.querySelector('button');
     const originalText = btn.innerText;
@@ -94,6 +103,17 @@ modalForm.addEventListener('submit', async (e) => {
     btn.innerText = originalText;
     btn.disabled = false;
 });
+if (editorPreview) {
+    document.addEventListener('click', event => {
+        if (event.target.closest('a[href^="tel:"],a[href^="mailto:"]')) event.preventDefault();
+    }, true);
+    modalForm.querySelectorAll('input, select, textarea, button').forEach(control => { control.disabled = true; });
+    document.querySelectorAll('button[onclick="openModal()"]').forEach(button => {
+        button.disabled = true;
+        button.setAttribute('aria-label', 'Quote form is disabled in preview');
+    });
+    document.body.dataset.editorPreview = 'true';
+}
 
 
     gsap.utils.toArray('.reveal-left, .reveal-right, .section-header').forEach(el => {

@@ -1,11 +1,44 @@
-# Greatview owner photo manager
+# Greatview website editor
 
 ## What is ready, and what is not connected
 
-The feature is isolated on `feature/owner-photo-manager`; it has not been merged into `main` or deployed to production.
+The current website-editor extension is on the local `feature/admin-services` branch. This extension has not been pushed, merged, deployed, or applied to an external Supabase project.
 The HTML/CSS/JavaScript public website, existing Cloudinary images, contact information, page metadata and Resend recipient/sender remain in place.
 
 **Owner login, persistent uploads and live publishing require a Supabase project and the one-time setup below.** Until then `/admin` is locked and the homepage uses its original photos. The development preview intentionally cannot send quote emails.
+
+## Website-editor upgrade for an existing installation
+
+Do this on an isolated staging Supabase project and Vercel Preview first. Do not point testing at production: both uploads and publishing affect whichever Supabase project is configured.
+
+1. Review and run the current **`supabase/setup.sql`**, then **`supabase/website-editor.sql`**, in that order. The first installs the service-album validation that matches this code; the second adds the private draft functions and website-editor validation. Both are transactional. Neither reseeds the website, changes existing published content, deletes photos, nor resets existing approved accounts.
+2. Do **not** run the seed again as an upgrade requirement. Existing service image strings and older service objects are normalized by the editor without deleting their images. Website text and brand settings default to the original site until explicitly published.
+3. Apply both SQL files together when installing/upgrading. Re-running `setup.sql` alone later replaces `publish_site` with the photo-only implementation; always re-run `website-editor.sql` after it to restore the draft-aware publisher and its checks.
+4. The editor fails closed if the draft RPCs are missing; it never pretends a local-only draft was saved. SQLSTATE `22023` means rejected content, not a failed login. A mismatched database validator is one possible cause; inspect the installed definitions rather than weakening security policies.
+5. After staging checks pass, obtain approval for a coordinated production SQL/code release. Keep a database backup and the previous release before changes. No production account, database, GitHub branch or Vercel deployment is modified automatically by this work.
+
+### What the owner can edit
+
+- Brand: existing logo (upload/replace/remove), company name, three curated palettes, and three font pairings.
+- Page text: hero headings/introduction/buttons, Project Spotlight and its existing testimonial/statistics, services/gallery headings, footer About/contact text, and quote form headings/buttons/success copy. Descriptions and names of individual services remain in **Our Services**.
+- Contact phone/email update public links only; they **never** change the server's Resend sending identity or lead recipient.
+- Photos: all existing homepage, spotlight, gallery, and service-album controls, with the same immutable Supabase uploads.
+- Sections: show/hide and reorder the actual Project Spotlight, Services, and Project Gallery sections. Hero, license, header/navigation and footer/contact remain protected. The site does not contain standalone About or Reviews sections; their existing text belongs to the footer and Spotlight.
+- Existing service-area and business-license controls remain available. This editor does not verify business claims; only publish accurate owner-provided information.
+
+### Drafts, preview, and publication
+
+Open **`/admin`** with an existing approved account. **Save Draft** stores the current complete, validated website privately in Supabase. It persists across sign-out and reload and is shared by the two approved editors. Anonymous visitors cannot read drafts.
+
+**Publish Changes** confirms the categories that will change and updates the public record only after validation succeeds. Saved drafts and the published site are separate, with conflict checks preventing outdated tabs from silently overwriting newer work. A matching saved draft is cleared on successful publication. If a different draft was saved in another tab, it is retained and its old base version will require review before saving.
+
+**Discard unpublished changes** confirms before clearing the saved draft and restoring the last published content in the editor; it does not undo previously published changes or delete stored photos. This is not a historical revision/rollback system.
+
+The same-site preview switches between phone and desktop widths and uses the real public renderer. Draft content travels only through a same-origin parent/iframe message, never a URL or public database record. Preview forms cannot send mail; contact links/buttons cannot navigate or make calls from the embedded preview. Uploaded files remain publicly accessible at unguessable URLs even before publishing, as with the existing photo system; do not upload confidential images.
+
+### Verification boundaries
+
+Local automated browser checks use intercepted synthetic Supabase responses. SQL authorization tests use an isolated temporary PostgreSQL instance, not a connected project. Neither proves that the production SQL matches the code. Before releasing, confirm both approved accounts can load, save/reopen drafts, preview and publish, that anonymous users cannot read drafts, and that a real staging upload persists. Use an explicitly approved sandbox recipient for any real SMTP/Resend delivery check.
 
 ## Architecture
 
@@ -93,6 +126,7 @@ npm test              # content + API checks; Resend transport is a test double
 npm run test:policies # isolated temporary PostgreSQL; requires PostgreSQL tools
 npm run build         # Vercel static build; dist is ignored
 npm run test:browser  # requires Playwright Chromium; uses simulated Supabase only
+node tests/website-editor-browser.mjs /path/to/chrome # draft/preview/publish checks
 ```
 
 The policy tests emulate Supabase's auth/storage schemas in an isolated temporary PostgreSQL instance, never against a live database. Browser test mocks in `tests/browser-mocks.mjs` intercept a synthetic Supabase host and are never bundled into the application.
@@ -109,12 +143,12 @@ For the browser suite, install a Playwright-compatible Chromium on your test mac
 6. Tap a homepage thumbnail, then **Replace photo**, and choose a phone photo. Tap a photo to choose it as the homepage cover or featured project.
 7. Under **Service Area**, edit the area name and type one city per line. You may leave the city list blank.
 8. Under **Business License**, enter the registered business name and the six-digit ROC number, including leading zeros. The official verification link is optional. To remove the license display, clear all three fields.
-9. Tap **Save Changes**, wait for the saved confirmation, then **View website**. Open public pages show changes on their next load/refresh. **Undo changes** discards unsaved edits.
+9. Tap **Save draft** to retain private edits. Choose **Publish changes**, review the confirmation and wait for publication before opening **View website**. Public pages show changes on their next load/refresh. **Discard draft** restores the last published content without deleting stored files.
 10. The permanent owner can remove the temporary editor under **Your access**. Use **Log out** on shared devices. Session tokens are stored by Supabase in that browser; protect the owner email account, ideally with MFA.
 
 Uploads are resized to a maximum 2400-pixel long edge and encoded as WebP at quality 88%, without carrying source filenames or photo GPS metadata. JPEG, PNG and WebP work in modern browsers. HEIC/HEIF requires browser decoding support; if unavailable, the owner gets instructions to export JPEG or use their phone's “Most Compatible” format. Up to 80 general gallery photos and 20 photos per service are supported.
 
-The public license block appears directly below the homepage hero on a solid background, not behind a photo or only in the footer. License format is checked, **not** its official status. The site never claims “ROC Verified.” Accepted verification hosts are `roc.az.gov`, its subdomains, and the official contractor-search portal `azroc.my.site.com`. The Arizona ROC homepage link is always included in the published license block.
+The public license block appears directly below the homepage hero on a solid background, not behind a photo or only in the footer. License format is checked, **not** its official status. The site never claims “ROC Verified.” Accepted verification hosts are `roc.az.gov`, its subdomains, and the official contractor-search portal `azroc.my.site.com`. As requested, the current public license block does not render ROC links; the optional official verification field is retained.
 
 ## Required connected acceptance check before production
 

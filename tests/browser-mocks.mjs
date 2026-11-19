@@ -10,7 +10,8 @@ export async function installOwnerMock(page, options = {}) {
     content: initialContent(data), version: 1, canEdit: options.canEdit !== false,
     hasAccess: options.hasAccess !== false, passwordChangeRequired: options.passwordChangeRequired !== false,
     temporaryEditorActive: options.temporaryEditorActive !== false, role,
-    uploads: [], saves: 0, resetRequests: 0, passwordUpdates: 0, passwordSetupCompletions: 0, calls: []
+    uploads: [], saves: 0, draft: { content: null, version: 0, base_version: null }, draftSaves: 0,
+    resetRequests: 0, passwordUpdates: 0, passwordSetupCompletions: 0, calls: []
   };
   if (options.legacyServices) state.content.services = state.content.services.map(service => service.image);
   const files = new Map();
@@ -57,11 +58,29 @@ export async function installOwnerMock(page, options = {}) {
       return route.fulfill({ json: removed });
     }
     if (url.pathname === '/rest/v1/site_content') return route.fulfill({ json: { content: state.content, version: state.version } });
+    if (['get_site_draft', 'save_site_draft', 'discard_site_draft'].some(name => url.pathname === `/rest/v1/rpc/${name}`)) {
+      if (!state.canEdit || !state.hasAccess || state.passwordChangeRequired) return route.fulfill({ status: 403, json: { code: '42501', message: 'Not an approved editor' } });
+      if (options.missingDraftSetup) return route.fulfill({ status: 404, json: { code: 'PGRST202', message: 'Missing draft functions' } });
+      if (url.pathname.endsWith('/get_site_draft')) return route.fulfill({ json: state.draft });
+      const body = request.postDataJSON();
+      if (body.expected_draft_version !== state.draft.version) return route.fulfill({ status: 409, json: { code: '40001', message: 'Draft conflict' } });
+      if (url.pathname.endsWith('/save_site_draft')) {
+        if (body.expected_published_version !== state.version ||
+          (state.draft.content && state.draft.base_version !== state.version)) return route.fulfill({ status: 409, json: { code: '40001', message: 'Published conflict' } });
+        state.draft = { content: structuredClone(body.new_content), version: state.draft.version + 1, base_version: state.version };
+        state.draftSaves++;
+      } else {
+        state.draft = { content: null, version: state.draft.version + 1, base_version: null };
+      }
+      return route.fulfill({ json: state.draft });
+    }
     if (url.pathname === '/rest/v1/rpc/publish_site') {
       const body = request.postDataJSON();
       if (!state.canEdit || !state.hasAccess || state.passwordChangeRequired) return route.fulfill({ status: 403, json: { code: '42501', message: 'Not an approved editor' } });
       if (body.expected_version !== state.version) return route.fulfill({ status: 409, json: { code: '40001', message: 'Conflict' } });
+      if (options.publishError) return route.fulfill({ status: 400, json: { code: options.publishError, message: 'Simulated validation error' } });
       state.content = structuredClone(body.new_content); state.version++; state.saves++;
+      if (JSON.stringify(state.draft.content) === JSON.stringify(body.new_content)) state.draft = { content: null, version: state.draft.version + 1, base_version: null };
       return route.fulfill({ json: state.version });
     }
     const storagePath = url.pathname.replace('/storage/v1/object/', '');

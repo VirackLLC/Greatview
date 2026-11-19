@@ -1,5 +1,27 @@
 # Owner photo manager verification
 
+## Website-editor extension verification
+
+Executed for the current extension:
+
+- `npm test`: **25 passing** content/model/API tests. New checks cover original brand/text defaults, constrained palettes/fonts/contact/section controls, text-as-data, change summaries, and specific publish errors.
+- `npm run test:policies`: **passed** against isolated temporary PostgreSQL. Runs `setup.sql` followed by `website-editor.sql`. Exercises private draft access, revoked/anonymous denial, version-protected saves/discards, unchanged public content on draft save, branding/contact validation, essential section protection, matching-draft clearing, stale draft publish prevention, and prevention of older clients erasing website settings.
+- `npm run build`: **passed**, generating Vercel static output and admin bundle. No new runtime dependencies.
+- `npm run test:browser -- /repl/tools/bin/chromium`: **33 passing** existing mobile/desktop regression checks, including auth/password/roles, optimized photo uploads, service albums, public content, ROC, quote flow and empty image states. Updated only obsolete assertions for the new publish confirmation/copy and hidden, sourceless image placeholders.
+- `node tests/website-editor-browser.mjs /repl/tools/bin/chromium`: **45 passing** focused checks across touch-enabled phone layouts at **320, 375, 390 and 430px**, plus 1440px desktop. Covers escaped plain text in preview, brand/contact changes, section visibility/order, optimized logo upload/removal, private drafts surviving reload, cancelled/confirmed publication, public rendering, discard, validation/conflicts retaining edits, and missing migration failing closed. Confirms readable 16px fields, minimum 44px primary touch controls, phone-first preview, in-bounds save buttons, no page overflow, and no quote requests during the journey.
+- `git diff --check`: **passed**.
+- Public homepage visually inspected with the running-app screenshot tool. Signed-in UI was exercised using simulated Supabase in actual Chromium, not a real staging account. Browser screenshots are under ignored `generated-artifacts/browser/`.
+
+Browser verification used local Playwright directly; the specialized browser tester was unavailable in this session. Early test failures identified obsolete test expectations for offscreen lazy images and removed-versus-hidden image nodes; those expectations were corrected before the final passing run.
+
+Phone-focused follow-up: enlarged section/brand/preview controls and checkbox targets, made logo selection a keyboard-accessible button, stacked draft/publish actions, and defaulted smaller screens to the phone preview. After these changes, the 25 unit/API tests and 33 existing browser checks also passed again. Signed-in phone screenshots were inspected using the synthetic Supabase fixture. This is Chromium mobile emulation, not a physical iPhone/Safari test. The unmocked local `/admin` currently displays the setup-required screen; real Supabase account checks remain pending configuration/migration.
+
+**Not performed:** external Supabase migrations/writes, real SMTP delivery, a GitHub push, a Vercel Preview build, or production deployment for this extension. Actual production database function definitions were not available for inspection. This does not establish that the previously reported production `22023` failure has been fixed.
+
+**Before using this editor with real accounts:** review/apply `supabase/setup.sql` and then `supabase/website-editor.sql` on staging; test real uploads/draft privacy/reload/publication there, then obtain approval for a coordinated production update. See `OWNER_SETUP.md`.
+
+## Earlier photo-manager verification (historical)
+
 ## Passed in this workspace
 
 - `npm test`: 20 content/API tests, including legacy single-photo service migration, service album validation, cover/order/caption handling, preservation of original photos, ROC validation and safe links, secret-key protection, and quote email behavior with an injected mail transport.

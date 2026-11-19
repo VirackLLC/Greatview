@@ -1,9 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 import { MAX_SERVICES, MAX_SERVICE_TITLE_LENGTH, MAX_SERVICE_DESCRIPTION_LENGTH, MAX_SERVICE_PHOTOS, MAX_SERVICE_PHOTO_CAPTION_LENGTH, SERVICE_ICONS, initialServiceArea, normalizeServices, validateServices, validateLicense, validateServiceArea, movePhoto, moveService, moveServicePhoto, setServiceCover, removeServicePhoto, removePhoto } from '../shared/content.mjs';
 import { optimizePhoto } from './photos.js';
+import { renderWebsiteEditor, drawLogo, drawSections, normalizeContent, validateWebsiteSnapshot, sendPreview } from './website-editor.js';
+import { changedAreas, publishErrorMessage } from '../shared/website-editor.mjs';
 
 const $ = id => document.getElementById(id);
-let client, user, content, savedContent, version, selected, uploadTarget, draggedId, draggedServiceId, expandedServices = new Set(), originalServices = [];
+let client, user, content, savedContent, publishedContent, version, draftVersion, draftBaseVersion, selected, uploadTarget, draggedId, draggedServiceId, expandedServices = new Set(), originalServices = [];
+let persistentDraft = false;
 let busy = false, dirty = false, authGeneration = 0, recoveryMode = false;
 let isOwner = false, openingSessionId = null, passwordFlow = null;
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -15,21 +18,31 @@ function message(id, text, error = false) {
 }
 function markDirty() {
   dirty = JSON.stringify(content) !== JSON.stringify(savedContent);
-  $('save-summary').textContent = dirty ? 'You have changes ready to save.' : 'Your website is up to date.';
-  $('save').disabled = !dirty || busy;
-  $('discard').disabled = !dirty || busy;
+  const unpublished = content && publishedContent && JSON.stringify(content) !== JSON.stringify(publishedContent);
+  $('save-summary').textContent = dirty
+    ? 'Unsaved edits are on this device. Save draft to keep them privately.'
+    : unpublished ? 'Your live website has not changed.'
+      : 'Your live website is up to date.';
+  $('draft-status').textContent = dirty ? 'Unsaved on this device'
+    : persistentDraft ? 'Saved privately'
+      : 'No private draft';
+  $('save-draft').disabled = !dirty || busy;
+  $('save').disabled = !unpublished || busy;
+  $('discard').disabled = (!dirty && !persistentDraft) || busy;
+  if (content) sendPreview($('website-preview'), content);
 }
 function setBusy(value) {
   busy = value;
   // Freeze editing during uploads/publish so changes cannot be overwritten by an in-flight save.
   for (const container of [$('editor'), $('photo-dialog')]) {
-    container.querySelectorAll('button, input, textarea').forEach(element => {
+    container.querySelectorAll('button, input, textarea, select').forEach(element => {
       if (value) { disabledStates.set(element, element.disabled); element.disabled = true; }
       else if (disabledStates.has(element)) { element.disabled = disabledStates.get(element); disabledStates.delete(element); }
     });
   }
   if (content) markDirty();
-  $('save').textContent = value ? 'Please wait…' : 'Save Changes';
+  $('save').textContent = value ? 'Please wait…' : 'Publish changes';
+  $('save-draft').textContent = value ? 'Please wait…' : 'Save draft';
 }
 function showPanel(id) {
   for (const panel of ['login-panel', 'password-recovery-panel', 'setup-panel', 'editor', 'loading-status']) $(panel).hidden = panel !== id;
@@ -107,15 +120,30 @@ async function openEditor(session) {
     }
     const { data, error } = await client.from('site_content').select('content,version').eq('id', 1).single();
     if (error || !data) throw new Error('Your owner tools need to be connected. Please contact the person who set up your website.');
+    const { data: draft, error: draftError } = await client.rpc('get_site_draft');
+    if (draftError || !draft || typeof draft.version !== 'number') {
+      throw new Error(publishErrorMessage(draftError || { code: 'PGRST202' }));
+    }
     if (generation !== authGeneration) return;
     user = session.user;
     isOwner = ownerStatus;
-    content = {
+    publishedContent = {
       ...clone(data.content),
       services: normalizeServices(data.content.services, originalServices),
       serviceArea: data.content.serviceArea ?? initialServiceArea()
     };
-    savedContent = clone(content); version = data.version;
+    publishedContent.website = normalizeContent(publishedContent).website;
+    version = data.version;
+    draftVersion = draft.version;
+    draftBaseVersion = draft.base_version ?? null;
+    persistentDraft = draft.content != null;
+    content = draft.content ? {
+      ...clone(draft.content),
+      services: normalizeServices(draft.content.services, originalServices),
+      serviceArea: draft.content.serviceArea ?? initialServiceArea()
+    } : clone(publishedContent);
+    content.website = normalizeContent(content).website;
+    savedContent = clone(content);
     $('account-role').textContent = isOwner ? 'Permanent owner' : 'Temporary editor';
     $('account-description').textContent = isOwner
       ? 'You can manage the website and remove temporary editing access.'
@@ -127,14 +155,14 @@ async function openEditor(session) {
         : 'No temporary editor currently has website access.';
       $('remove-temporary-editor').hidden = !temporaryEditorActive;
     }
-    render(); renderServiceArea(); renderLicense(); markDirty();
+    render(); renderServiceArea(); renderLicense();
+    renderWebsiteEditor(content.website, () => { markDirty(); });
+    drawSections(content.website, () => { markDirty(); });
+    markDirty();
     showPanel('editor');
   } catch (error) {
-    await client.auth.signOut({ scope: 'local' });
-    user = null;
-    isOwner = false;
     showPanel('login-panel');
-    message('login-status', error.message, true);
+    message('login-status', `${error.message} Your published website is unchanged. Reload the page to try again.`, true);
   } finally {
     if (openingSessionId === session.user.id) openingSessionId = null;
   }
@@ -340,7 +368,7 @@ function photoCard(section, key, label) {
       const to = content.gallery.findIndex(photo => photo.id === key);
       if (from < 0 || to < 0) return;
       content.gallery.splice(to, 0, content.gallery.splice(from, 1)[0]);
-      draggedId = null; render(); markDirty(); message('editor-status', 'Photo order updated. Save Changes to publish it.');
+      draggedId = null; render(); markDirty(); message('editor-status', 'Photo order updated. Save a draft or publish when ready.');
     });
   }
   card.append(preview, info, actions);
@@ -422,7 +450,7 @@ function serviceAdminCard(service, index) {
     content.services.splice(to, 0, content.services.splice(from, 1)[0]);
     draggedServiceId = null;
     renderServices(); markDirty();
-    message('editor-status', 'Service order updated. Save Changes to publish it.');
+    message('editor-status', 'Service order updated. Save a draft or publish when ready.');
   });
   summary.prepend(dragHandle);
 
@@ -525,7 +553,7 @@ function serviceAdminCard(service, index) {
     content.services = content.services.filter(item => item.id !== service.id);
     expandedServices.delete(service.id);
     renderServices(); markDirty();
-    message('editor-status', 'Service removed from your draft. Save Changes to publish it.');
+    message('editor-status', 'Service removed from your working copy. Save a draft or publish when ready.');
   }, `Delete ${label}`);
   remove.className = 'button button-danger';
   actions.append(cancel, remove);
@@ -546,7 +574,7 @@ function serviceAdminCard(service, index) {
     if (busy || !moveService(content.services, service.id, direction)) return;
     renderServices(); markDirty();
     document.querySelector(`[data-service-id="${service.id}"] .service-summary-button`)?.focus();
-    message('editor-status', 'Service order updated. Save Changes to publish it.');
+    message('editor-status', 'Service order updated. Save a draft or publish when ready.');
   }
 }
 
@@ -582,7 +610,7 @@ function servicePhotoCard(service, photo, photoIndex, serviceIndex) {
   const cover = button(service.coverPhotoId === photo.id ? 'Cover' : 'Set cover', () => {
     if (busy || !setServiceCover(service, photo.id)) return;
     renderServices(); markDirty();
-    message('editor-status', 'Cover photo selected. Save Changes to publish it.');
+    message('editor-status', 'Cover photo selected. Save a draft or publish when ready.');
   }, `${service.coverPhotoId === photo.id ? 'Current cover photo' : `Use ${service.title} photo ${photoIndex + 1} as cover`}`);
   cover.disabled = service.coverPhotoId === photo.id;
   const earlier = button('←', () => move(-1), `Move ${service.title} photo ${photoIndex + 1} earlier`);
@@ -594,7 +622,7 @@ function servicePhotoCard(service, photo, photoIndex, serviceIndex) {
     if (busy || !confirm(`Remove this photo from ${service.title}? The uploaded file will remain safely stored.`)) return;
     removeServicePhoto(service, photo.id);
     renderServices(); markDirty();
-    message('editor-status', 'Photo removed from this service. Save Changes to publish it.');
+    message('editor-status', 'Photo removed from your working copy. Save a draft or publish when ready.');
   }, `Remove ${service.title} photo ${photoIndex + 1}`);
   remove.className = 'service-photo-remove';
   actions.append(remove);
@@ -630,7 +658,7 @@ function servicePhotoCard(service, photo, photoIndex, serviceIndex) {
     if (from < 0 || to < 0) return;
     service.photos.splice(to, 0, service.photos.splice(from, 1)[0]);
     draggedId = null; renderServices(); markDirty();
-    message('editor-status', 'Photo order updated. Save Changes to publish it.');
+    message('editor-status', 'Photo order updated. Save a draft or publish when ready.');
   });
   card.prepend(dragHandle);
   card.append(imageButton, captionLabel, caption, actions);
@@ -640,7 +668,7 @@ function servicePhotoCard(service, photo, photoIndex, serviceIndex) {
     if (busy || !moveServicePhoto(service, photo.id, direction)) return;
     renderServices(); markDirty();
     document.querySelector(`[data-service-id="${service.id}"] [data-service-photo-id="${photo.id}"] .service-photo-caption`)?.focus();
-    message('editor-status', 'Photo order updated. Save Changes to publish it.');
+    message('editor-status', 'Photo order updated. Save a draft or publish when ready.');
   }
 }
 
@@ -711,6 +739,70 @@ $('service-area-form').addEventListener('input', () => {
   };
   markDirty();
 });
+
+$('choose-brand-logo').addEventListener('click', () => {
+  if (!busy && content) $('brand-logo-upload').click();
+});
+$('brand-logo-upload').addEventListener('change', async () => {
+  const file = $('brand-logo-upload').files?.[0];
+  $('brand-logo-upload').value = '';
+  if (!file || !content || busy) return;
+  const progress = $('brand-logo-progress');
+  progress.hidden = false; progress.value = 12;
+  $('brand-logo-status').textContent = 'Preparing your logo…';
+  setBusy(true);
+  try {
+    const blob = await optimizePhoto(file);
+    progress.value = 58;
+    const path = `${user.id}/${crypto.randomUUID()}.webp`;
+    const { error } = await client.storage.from('site-photos').upload(path, blob, {
+      contentType: 'image/webp', cacheControl: '31536000', upsert: false
+    });
+    if (error) throw new Error('Could not upload the logo. Check your connection and try again.');
+    const { data } = client.storage.from('site-photos').getPublicUrl(path);
+    content.website.brand.logo = data.publicUrl;
+    drawLogo(content.website);
+    progress.value = 100;
+    $('brand-logo-status').textContent = 'Logo ready. Save draft to keep it private, or publish when ready.';
+    markDirty();
+  } catch (error) {
+    $('brand-logo-status').textContent = error.message;
+    $('brand-logo-status').classList.add('error');
+  } finally {
+    setBusy(false);
+    setTimeout(() => { progress.hidden = true; progress.value = 0; }, 1000);
+  }
+});
+$('remove-brand-logo').addEventListener('click', () => {
+  if (busy || !content || !content.website.brand.logo) return;
+  if (!confirm('Remove the company logo from the website? You can upload it again later.')) return;
+  content.website.brand.logo = null;
+  drawLogo(content.website);
+  $('brand-logo-status').textContent = 'Logo removed from your working copy.';
+  markDirty();
+});
+
+$('website-preview').addEventListener('load', () => {
+  if (content) sendPreview($('website-preview'), content);
+});
+window.addEventListener('message', event => {
+  if (event.origin === location.origin && event.source === $('website-preview').contentWindow &&
+    event.data?.type === 'greatview-preview-ready' && content) sendPreview($('website-preview'), content);
+});
+$('preview-desktop').addEventListener('click', () => {
+  $('preview-frame-wrap').classList.remove('mobile-preview');
+  $('preview-desktop').classList.add('is-selected');
+  $('preview-mobile').classList.remove('is-selected');
+  $('preview-desktop').setAttribute('aria-pressed', 'true');
+  $('preview-mobile').setAttribute('aria-pressed', 'false');
+});
+$('preview-mobile').addEventListener('click', () => {
+  $('preview-frame-wrap').classList.add('mobile-preview');
+  $('preview-mobile').classList.add('is-selected');
+  $('preview-desktop').classList.remove('is-selected');
+  $('preview-mobile').setAttribute('aria-pressed', 'true');
+  $('preview-desktop').setAttribute('aria-pressed', 'false');
+});
 function openPhoto(section, key, label, photoId = null) {
   if (busy) return;
   selected = { section, key, label, photoId };
@@ -736,20 +828,20 @@ $('delete-photo').addEventListener('click', () => {
     if (service) removeServicePhoto(service, selected.photoId);
   } else removePhoto(content, selected.section, selected.key);
   $('photo-dialog').close(); render(); markDirty();
-  message('editor-status', 'Photo removed from your draft. Save Changes to publish.');
+  message('editor-status', 'Photo removed from your working copy. Save a draft or publish when ready.');
 });
 for (const [id, slot] of [['use-cover', 'hero'], ['use-featured', 'featured']]) {
   $(id).addEventListener('click', () => {
     content[slot] = photoUrl(selected.section, selected.key);
     $('photo-dialog').close(); render(); markDirty();
-    message('editor-status', `${slot === 'hero' ? 'Homepage cover' : 'Featured project'} selected. Save Changes to publish.`);
+    message('editor-status', `${slot === 'hero' ? 'Homepage cover' : 'Featured project'} selected. Save a draft or publish when ready.`);
   });
 }
  $('use-service-cover').addEventListener('click', () => {
   const service = content.services.find(item => item.id === selected.key);
   if (!service || !setServiceCover(service, selected.photoId)) return;
   $('photo-dialog').close(); renderServices(); markDirty();
-  message('editor-status', 'Cover photo selected. Save Changes to publish.');
+  message('editor-status', 'Cover photo selected. Save a draft or publish when ready.');
 });
 function chooseUpload(target) {
   if (busy) return;
@@ -806,7 +898,7 @@ $('photo-upload').addEventListener('change', async () => {
       if (progress) progress.value = Math.round(uploaded / files.length * 100);
       if (progressText) progressText.textContent = `${uploaded} of ${files.length} photos added`;
     }
-    message('editor-status', `${uploaded === 1 ? 'Photo ready' : `${uploaded} photos ready`}. Tap Save Changes to show ${uploaded === 1 ? 'it' : 'them'} on your website.`);
+    message('editor-status', `${uploaded === 1 ? 'Photo ready' : `${uploaded} photos ready`}. Save a private draft to keep your changes, or publish when ready.`);
   } catch (error) {
     message('editor-status', `${uploaded ? `${uploaded} photo(s) ready to save. ` : ''}${error.message}`, true);
   } finally {
@@ -815,38 +907,125 @@ $('photo-upload').addEventListener('change', async () => {
     if (content) { render(); markDirty(); }
   }
 });
-$('discard').addEventListener('click', () => {
-  if (!confirm('Discard all unsaved photo, service, service-area, and license changes?')) return;
-  content = clone(savedContent); render(); renderServiceArea(); renderLicense(); markDirty(); message('editor-status', 'Unsaved changes discarded.');
+$('discard').addEventListener('click', async () => {
+  if (busy || !confirm('Discard the unpublished website draft and restore the current live version? This also clears the saved private draft.')) return;
+  setBusy(true);
+  message('save-status', 'Restoring the published version…');
+  try {
+    const { data: published, error: publishedError } = await client.from('site_content').select('content,version').eq('id', 1).single();
+    if (publishedError || !published) throw publishedError || new Error('Could not load the live version.');
+    const { data, error } = await client.rpc('discard_site_draft', { expected_draft_version: draftVersion });
+    if (error) throw error;
+    draftVersion = data.version;
+    draftBaseVersion = data.base_version ?? null;
+    publishedContent = normalizeContent({
+      ...clone(published.content),
+      services: normalizeServices(published.content.services, originalServices),
+      serviceArea: published.content.serviceArea ?? initialServiceArea()
+    });
+    version = published.version;
+    persistentDraft = false;
+    content = clone(publishedContent);
+    savedContent = clone(publishedContent);
+    render(); renderServiceArea(); renderLicense();
+    renderWebsiteEditor(content.website, () => markDirty());
+    drawSections(content.website, () => markDirty());
+    markDirty();
+    message('save-status', 'Unpublished changes were discarded. Your published website is unchanged.');
+  } catch (error) {
+    message('save-status', publishErrorMessage(error), true);
+  } finally { setBusy(false); }
 });
-$('save').addEventListener('click', async () => {
+
+function validateSnapshot(snapshot) {
+  const websiteError = validateWebsiteSnapshot(snapshot.website);
+  if (websiteError) return websiteError;
+  const servicesError = validateServices(snapshot.services);
+  if (servicesError) return servicesError;
+  const serviceAreaError = validateServiceArea(snapshot.serviceArea);
+  if (serviceAreaError) return serviceAreaError;
+  return validateLicense(snapshot.license);
+}
+
+async function persistDraft(snapshot) {
+  const { data, error } = await client.rpc('save_site_draft', {
+    new_content: snapshot,
+    expected_draft_version: draftVersion,
+    expected_published_version: version
+  });
+  if (error) throw error;
+  draftVersion = data.version;
+  draftBaseVersion = data.base_version ?? version;
+  persistentDraft = true;
+  savedContent = clone(snapshot);
+}
+
+$('save-draft').addEventListener('click', async () => {
   if (!dirty || busy) return;
-  const servicesError = validateServices(content.services);
-  if (servicesError) {
-    message('save-status', servicesError, true);
-    document.querySelector('.service-name-input:invalid')?.focus();
+  const snapshot = normalizeContent(content);
+  const validationError = validateSnapshot(snapshot);
+  if (validationError) { message('save-status', validationError, true); return; }
+  setBusy(true); message('save-status', 'Saving your private draft…');
+  try {
+    await persistDraft(snapshot);
+    content = snapshot;
+    markDirty();
+    message('save-status', 'Draft saved privately. It is not live yet.');
+  } catch (error) {
+    message('save-status', publishErrorMessage(error), true);
+  } finally { setBusy(false); }
+});
+
+$('save').addEventListener('click', async () => {
+  if (busy || !content) return;
+  if (persistentDraft && draftBaseVersion !== version) {
+    message('save-status', 'This draft was started before the current live version. Copy any edits you want to keep, then discard the old draft and reapply them to the current live version before publishing.', true);
     return;
   }
-  const serviceAreaError = validateServiceArea(content.serviceArea);
-  if (serviceAreaError) { message('save-status', serviceAreaError, true); return; }
-  const error = validateLicense(content.license);
-  if (error) { message('save-status', error, true); return; }
-  setBusy(true); message('save-status', 'Saving your changes…');
-  const snapshot = clone(content);
+  const snapshot = normalizeContent(content);
+  const validationError = validateSnapshot(snapshot);
+  if (validationError) { message('save-status', validationError, true); return; }
+  const changes = changedAreas(publishedContent, snapshot);
+  if (!changes.length) return;
+  if (!confirm(`Publish these changes to your live website?\n\n${changes.map(area => `• ${area}`).join('\n')}\n\nYour saved draft will become public.`)) return;
+  setBusy(true); message('save-status', 'Preparing your changes for publication…');
+  let publishedSuccessfully = false;
   try {
-    const { data, error: publishError } = await client.rpc('publish_site', { new_content: snapshot, expected_version: version });
-    if (publishError) {
-      if (publishError.code === '40001') throw new Error('Changes were saved in another tab. Copy any license details you need, then reload this page before editing again.');
-      throw new Error('Your changes could not be saved. Check your connection and owner access, then try again.');
-    }
-    if (!content) return;
-    version = data; savedContent = snapshot; markDirty();
-    message('save-status', 'Saved! Your changes are now live on your website.');
-  } catch (error) { message('save-status', error.message, true); }
-  finally { setBusy(false); }
+    if (dirty) await persistDraft(snapshot);
+    message('save-status', 'Publishing your website…');
+    const { error } = await client.rpc('publish_site', { new_content: snapshot, expected_version: version });
+    if (error) throw error;
+    publishedSuccessfully = true;
+    const { data: published, error: publishedError } = await client.from('site_content').select('content,version').eq('id', 1).single();
+    if (publishedError || !published) throw publishedError || new Error('The published website could not be refreshed.');
+    publishedContent = {
+      ...clone(published.content),
+      services: normalizeServices(published.content.services, originalServices),
+      serviceArea: published.content.serviceArea ?? initialServiceArea()
+    };
+    publishedContent.website = normalizeContent(publishedContent).website;
+    version = published.version;
+    const { data: refreshedDraft, error: draftError } = await client.rpc('get_site_draft');
+    if (draftError || !refreshedDraft) throw draftError || new Error('The draft status could not be refreshed.');
+    draftVersion = refreshedDraft.version;
+    draftBaseVersion = refreshedDraft.base_version ?? null;
+    persistentDraft = refreshedDraft.content != null;
+    content = clone(publishedContent);
+    savedContent = refreshedDraft.content ? clone(snapshot) : clone(publishedContent);
+    render(); renderServiceArea(); renderLicense();
+    renderWebsiteEditor(content.website, () => markDirty());
+    drawSections(content.website, () => markDirty());
+    markDirty();
+    message('save-status', 'Published. Your changes are now live on the website.');
+  } catch (error) {
+    message('save-status', publishedSuccessfully
+      ? 'Your changes are live, but the editor could not refresh the saved-draft status. Reload the page to confirm everything is up to date.'
+      : publishErrorMessage(error), true);
+  } finally { setBusy(false); }
 });
 window.addEventListener('beforeunload', event => {
   if (!dirty && !busy) return;
   event.preventDefault(); event.returnValue = '';
 });
+if (matchMedia('(max-width: 760px)').matches) $('preview-mobile').click();
 start();
