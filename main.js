@@ -64,6 +64,7 @@ modalForm.addEventListener('submit', async (e) => {
     if (editorPreview) return;
 
     const btn = modalForm.querySelector('button');
+    if (btn.disabled) return;
     const originalText = btn.innerText;
 
     btn.innerText = 'PROCESSING...';
@@ -92,6 +93,7 @@ modalForm.addEventListener('submit', async (e) => {
             document.getElementById('form-container').classList.add('hidden');
             document.getElementById('success-message').classList.remove('hidden');
             modalForm.reset();
+            if (data?.success === true) window.gvTrackLead?.();
         } else {
             alert(data.error || 'Something went wrong.');
         }
