@@ -1,5 +1,6 @@
 import { initialContent, initialServiceArea, normalizeServices, validateLicense, validateServices, validateServiceArea } from './shared/content.mjs';
 import { normalizeWebsite, validateWebsite, PALETTES, FONT_PAIRS, TEXT_FIELDS, validAssetUrl } from './shared/website-editor.mjs';
+import { renderLegalLinks } from './legal-links.js';
 
 const isEditorPreview = new URLSearchParams(location.search).get('editor-preview') === '1';
 
@@ -60,6 +61,7 @@ export async function loadSiteContent(original) {
 export function applyWebsite(content) {
   const website = normalizeWebsite(content.website);
   if (validateWebsite(website)) return;
+  renderLegalLinks(website);
   for (const field of TEXT_FIELDS) {
     document.querySelectorAll(field.selectors).forEach(element => { element.textContent = website.text[field.key]; });
   }

@@ -1,3 +1,4 @@
+import { defaultLegalPages, normalizeLegalPages, validateLegalPages } from './legal-pages.mjs';
 // Constrained, additive editor model. Defaults match the imported website.
 export const LOGO_URL = 'https://res.cloudinary.com/dgxsmxiax/image/upload/v1774069472/3942580589315509830_efnfiw.png';
 export const PALETTES = Object.freeze({
@@ -59,7 +60,8 @@ export function defaultWebsite() {
     brand: { name: 'Greatview Hardscape', logo: LOGO_URL, palette: 'original', fonts: 'original' },
     text: Object.fromEntries(TEXT_FIELDS.map(field => [field.key, field.value])),
     contact: { phone: '480-843-6056', email: 'greatview.hardscape@gmail.com' },
-    sections: SECTION_OPTIONS.map(section => ({ id: section.id, visible: true }))
+    sections: SECTION_OPTIONS.map(section => ({ id: section.id, visible: true })),
+    legalPages: defaultLegalPages()
   };
 }
 export function normalizeWebsite(value) {
@@ -70,7 +72,8 @@ export function normalizeWebsite(value) {
     brand: { ...defaults.brand, ...value.brand },
     text: { ...defaults.text, ...value.text },
     contact: { ...defaults.contact, ...value.contact },
-    sections: Array.isArray(value.sections) ? value.sections.map(section => ({ ...section })) : defaults.sections
+    sections: Array.isArray(value.sections) ? value.sections.map(section => ({ ...section })) : defaults.sections,
+    legalPages: normalizeLegalPages(value.legalPages)
   };
 }
 export function validAssetUrl(value) {
@@ -93,7 +96,7 @@ export function validateWebsite(website) {
   if (!Array.isArray(website.sections) || website.sections.length !== SECTION_OPTIONS.length ||
     new Set(website.sections.map(section => section?.id)).size !== SECTION_OPTIONS.length ||
     website.sections.some(section => !SECTION_OPTIONS.some(option => option.id === section.id) || typeof section.visible !== 'boolean')) return 'Please check the page section order.';
-  return '';
+  return validateLegalPages(website.legalPages === undefined ? defaultLegalPages() : website.legalPages);
 }
 export function changedAreas(before, after) {
   const changes = [];
@@ -101,12 +104,13 @@ export function changedAreas(before, after) {
     if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) changes.push(label);
   }
   const a = normalizeWebsite(before.website), b = normalizeWebsite(after.website);
-  for (const [key, label] of [['brand','Brand'], ['text','Page text'], ['contact','Contact details'], ['sections','Page sections']]) {
+  for (const [key, label] of [['brand','Brand'], ['text','Page text'], ['contact','Contact details'], ['sections','Page sections'], ['legalPages','Legal pages']]) {
     if (JSON.stringify(a[key]) !== JSON.stringify(b[key])) changes.push(label);
   }
   return changes;
 }
 export function publishErrorMessage(error) {
+  if (error?.code === 'LEGAL_SETUP') return 'Legal pages need a one-time database update before they can be saved or published. Ask your website administrator to apply legal-pages.sql. Your edits are still on this device; your live site has not changed.';
   if (error?.code === '40001') return 'Another editor or tab saved a newer version. Keep your changes, then reload before trying again.';
   if (error?.code === '22023') return 'The website content was not accepted. Check all required fields and photo covers. If everything looks correct, ask your website administrator to apply the matching website-editor database update. Your published site has not changed.';
   if (error?.code === '42501' || error?.code === 'PGRST301') return 'Your editing access or sign-in needs to be checked. Sign in again; if this continues, contact the permanent owner.';

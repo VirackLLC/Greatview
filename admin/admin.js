@@ -3,6 +3,7 @@ import { MAX_SERVICES, MAX_SERVICE_TITLE_LENGTH, MAX_SERVICE_DESCRIPTION_LENGTH,
 import { optimizePhoto } from './photos.js';
 import { renderWebsiteEditor, drawLogo, drawSections, normalizeContent, validateWebsiteSnapshot, sendPreview } from './website-editor.js';
 import { changedAreas, publishErrorMessage } from '../shared/website-editor.mjs';
+import { defaultLegalPages } from '../shared/legal-pages.mjs';
 
 const $ = id => document.getElementById(id);
 let client, user, content, savedContent, publishedContent, version, draftVersion, draftBaseVersion, selected, uploadTarget, draggedId, draggedServiceId, expandedServices = new Set(), originalServices = [];
@@ -942,6 +943,7 @@ function validateSnapshot(snapshot) {
 }
 
 async function persistDraft(snapshot) {
+  await ensureLegalPagesReady(snapshot);
   const { data, error } = await client.rpc('save_site_draft', {
     new_content: snapshot,
     expected_draft_version: draftVersion,
@@ -952,6 +954,17 @@ async function persistDraft(snapshot) {
   draftBaseVersion = data.base_version ?? version;
   persistentDraft = true;
   savedContent = clone(snapshot);
+}
+
+async function ensureLegalPagesReady(snapshot) {
+  const defaults = JSON.stringify(defaultLegalPages());
+  if (JSON.stringify(snapshot.website.legalPages) === defaults &&
+      JSON.stringify(publishedContent.website.legalPages) === defaults) return;
+  const { data, error } = await client.rpc('legal_pages_ready');
+  if (error || data !== true) {
+    if (error && !['PGRST202', '42883', '42P01'].includes(error.code)) throw error;
+    throw { code: 'LEGAL_SETUP' };
+  }
 }
 
 $('save-draft').addEventListener('click', async () => {
@@ -985,6 +998,7 @@ $('save').addEventListener('click', async () => {
   setBusy(true); message('save-status', 'Preparing your changes for publication…');
   let publishedSuccessfully = false;
   try {
+    await ensureLegalPagesReady(snapshot);
     if (dirty) await persistDraft(snapshot);
     message('save-status', 'Publishing your website…');
     const { error } = await client.rpc('publish_site', { new_content: snapshot, expected_version: version });

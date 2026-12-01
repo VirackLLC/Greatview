@@ -41,6 +41,10 @@ export async function installOwnerMock(page, options = {}) {
     if (url.pathname === '/rest/v1/rpc/needs_password_change') return route.fulfill({ json: state.passwordChangeRequired });
     if (url.pathname === '/rest/v1/rpc/can_edit_site') return route.fulfill({ json: state.canEdit && state.hasAccess && !state.passwordChangeRequired });
     if (url.pathname === '/rest/v1/rpc/is_site_owner') return route.fulfill({ json: state.role === 'owner' });
+    if (url.pathname === '/rest/v1/rpc/legal_pages_ready') {
+      if (options.missingLegalSetup) return route.fulfill({ status: 404, json: { code: 'PGRST202' } });
+      return route.fulfill({ json: state.canEdit && state.hasAccess && !state.passwordChangeRequired });
+    }
     if (url.pathname === '/rest/v1/rpc/temporary_editor_active') {
       return state.role === 'owner'
         ? route.fulfill({ json: state.temporaryEditorActive })

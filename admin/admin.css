@@ -907,6 +907,46 @@ select:focus-visible { border-color: var(--copper); }
   .publish-state { grid-template-columns: 1fr; }
 }
 
+/* Legal page editor — scoped so existing homepage and editor styles remain unchanged. */
+.legal-editor { min-width: 0; }
+.legal-editor-intro, .legal-editor-advice { margin: 0 0 12px; color: var(--muted); font-size: 12px; line-height: 1.65; }
+.legal-editor-advice { padding: 12px 13px; border-left: 2px solid var(--copper); color: #62564a; background: #f8f3ed; }
+.legal-page-list { display: grid; gap: 10px; min-width: 0; }
+.legal-page-card { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: rgba(255,253,250,.88); }
+.legal-page-details > summary, .legal-preview-details > summary { cursor: pointer; }
+.legal-page-summary { display: flex; min-height: 54px; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; color: var(--ink); font-size: 12px; font-weight: 700; list-style-position: inside; }
+.legal-page-details[open] > .legal-page-summary { border-bottom: 1px solid var(--line); background: #faf6f0; }
+.legal-page-summary-title { min-width: 0; overflow-wrap: anywhere; }
+.legal-page-summary-state { flex: 0 0 auto; color: var(--muted); font-size: 10px; font-weight: 600; }
+.legal-page-fields { display: grid; gap: 16px; min-width: 0; padding: 14px; }
+.legal-field { display: grid; min-width: 0; gap: 7px; }
+.legal-field label { color: var(--ink); font-size: 12px; font-weight: 700; }
+.legal-editor input[type="text"], .legal-editor textarea { width: 100%; min-width: 0; max-width: 100%; font-size: 16px; }
+.legal-editor input[type="text"] { min-height: 48px; }
+.legal-editor textarea { min-height: 180px; padding: 12px 14px; resize: vertical; line-height: 1.65; }
+.legal-editor textarea:focus { border-color: var(--copper); outline: 0; background: #fff; box-shadow: 0 0 0 4px rgba(184,111,78,.12); }
+.legal-character-count { color: var(--muted-light); font-size: 10px; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+.legal-field-hint { color: var(--muted); font-size: 11px; line-height: 1.55; }
+.legal-page-controls { display: grid; gap: 12px; }
+.legal-enabled-toggle { display: flex; min-height: 44px; align-items: center; gap: 10px; color: var(--ink); font-size: 12px; font-weight: 600; }
+.legal-enabled-toggle input { width: 22px; height: 22px; min-height: 22px; flex: 0 0 22px; accent-color: var(--copper-deep); }
+.legal-page-order { display: flex; flex-wrap: wrap; gap: 8px; }
+.legal-page-order .button, .legal-delete-button, .legal-add-button { min-width: 44px; min-height: 44px; }
+.legal-delete-button { justify-self: start; }
+.legal-preview-details { border-top: 1px solid var(--line); padding-top: 12px; color: var(--copper-deep); font-size: 11px; font-weight: 700; }
+.legal-page-preview { max-height: 270px; margin-top: 10px; padding: 12px; overflow: auto; border-radius: 5px; color: var(--muted); background: #f6f1e9; font-size: 12px; font-weight: 400; line-height: 1.65; overflow-wrap: anywhere; white-space: pre-wrap; }
+.legal-add-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.legal-page-limit { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.legal-add-button:disabled { cursor: not-allowed; opacity: .5; }
+@media (max-width: 520px) {
+  .legal-page-summary { min-height: 56px; padding: 10px; gap: 6px; }
+  .legal-page-fields { padding: 12px 10px; }
+  .legal-editor textarea { min-height: 164px; }
+  .legal-page-order { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .legal-page-order .button { width: 100%; padding: 0 9px; }
+  .legal-delete-button { width: 100%; }
+}
+
 /* Phone browsers: readable fields prevent iOS focus zoom; controls fit thumbs. */
 @media (max-width: 760px) {
   body input:not([type="checkbox"]):not([type="file"]),

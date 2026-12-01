@@ -1,4 +1,5 @@
 import { TEXT_FIELDS, SECTION_OPTIONS, PALETTES, FONT_PAIRS, normalizeWebsite, validateWebsite } from '../shared/website-editor.mjs';
+import { renderLegalPages } from './legal-pages.js';
 
 const copy = value => JSON.parse(JSON.stringify(value));
 
@@ -73,6 +74,7 @@ export function renderWebsiteEditor(website, onChange) {
   fonts.onchange = () => { website.brand.fonts = fonts.value; onChange(); };
   drawSections(website);
   drawLogo(website);
+  renderLegalPages(website, onChange);
 }
 
 export function drawLogo(website) {

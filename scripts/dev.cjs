@@ -8,11 +8,16 @@ if (result.status) process.exit(result.status);
 const root = path.resolve('dist');
 const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json' };
 http.createServer(async (req, res) => {
-  const pathname = new URL(req.url, 'http://preview').pathname;
+  const parsedURL = new URL(req.url, 'http://preview');
+  const pathname = parsedURL.pathname;
   res.setHeader('Cache-Control', 'no-store');
-  if (['/api/config', '/api/content', '/api/quote'].includes(pathname)) {
+  const legalMatch = pathname.match(/^\/legal\/([^/]+)\/?$/);
+  if (legalMatch || ['/api/config', '/api/content', '/api/quote', '/api/legal'].includes(pathname)) {
     res.status = code => { res.statusCode = code; return res; };
     res.json = value => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(value)); };
+    res.send = value => res.end(value);
+    req.query = Object.fromEntries(parsedURL.searchParams);
+    if (legalMatch) req.query.page = decodeURIComponent(legalMatch[1]);
     let body = '';
     for await (const chunk of req) {
       body += chunk;
@@ -22,7 +27,7 @@ http.createServer(async (req, res) => {
       req.body = body ? JSON.parse(body) : {};
       // Preview deliberately refuses to send emails. No production-test switch exists on Vercel.
       if (pathname === '/api/quote') return res.status(503).json({ error: 'Email sending is disabled in local preview.' });
-      return await require(`../api/${pathname.split('/').pop()}.js`)(req, res);
+      return await require(`../api/${legalMatch ? 'legal' : pathname.split('/').pop()}.js`)(req, res);
     } catch {
       return res.status(400).json({ error: 'Invalid request' });
     }

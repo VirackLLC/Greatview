@@ -3,7 +3,7 @@ import { build } from 'esbuild';
 
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist/admin', { recursive: true });
-for (const file of ['index.html', 'style.css', 'main.js', 'data.json', 'site-content.js', 'ad-tracking.js']) {
+for (const file of ['index.html', 'style.css', 'main.js', 'data.json', 'site-content.js', 'ad-tracking.js', 'legal-links.js', 'legal-pages.css']) {
   await copyFile(file, `dist/${file}`);
 }
 for (const file of ['index.html', 'admin.css']) {

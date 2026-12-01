@@ -9,6 +9,8 @@ The HTML/CSS/JavaScript public website, existing Cloudinary images, contact info
 
 ## Website-editor upgrade for an existing installation
 
+For the optional admin-editable privacy/terms/footer pages, see **[LEGAL_PAGES_SETUP.md](LEGAL_PAGES_SETUP.md)**. Apply `supabase/legal-pages.sql` after the website-editor migration and before releasing that extension. Do not reseed an existing website.
+
 Do this on an isolated staging Supabase project and Vercel Preview first. Do not point testing at production: both uploads and publishing affect whichever Supabase project is configured.
 
 1. Review and run the current **`supabase/setup.sql`**, then **`supabase/website-editor.sql`**, in that order. The first installs the service-album validation that matches this code; the second adds the private draft functions and website-editor validation. Both are transactional. Neither reseeds the website, changes existing published content, deletes photos, nor resets existing approved accounts.

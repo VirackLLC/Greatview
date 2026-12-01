@@ -262,6 +262,7 @@
                 </div>
             </div>
         </div>
+        <nav id="legal-footer-links" class="legal-footer-links max-w-7xl mx-auto" aria-label="Legal information" hidden></nav>
         <div class="max-w-7xl mx-auto pt-8 border-t border-white/5 flex flex-col md:flex-row justify-between text-stone-500 text-[10px] uppercase tracking-[0.3em] gap-4 text-center md:text-left">
             <p>© 2026 Greatview Hardscape. All rights reserved.</p>
             <div class="flex gap-8 justify-center">
@@ -271,6 +272,12 @@
         </div>
     </footer>
 
+    <dialog id="legal-page-preview" class="legal-page-preview" aria-labelledby="legal-preview-title">
+        <button type="button" onclick="document.getElementById('legal-page-preview').close()" aria-label="Close legal page preview">Close preview</button>
+        <p>Unpublished preview · Not legal advice</p>
+        <h2 id="legal-preview-title"></h2>
+        <div id="legal-preview-body"></div>
+    </dialog>
     <script type="module" src="main.js"></script>
     <script>
         function openModal() {

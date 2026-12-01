@@ -1,3 +1,13 @@
+/* Legal links are additive; unpublished and empty pages never take up footer space. */
+.legal-footer-links:not([hidden]) { display:flex; flex-wrap:wrap; gap:8px 24px; margin-bottom:24px; }
+.legal-footer-links a { min-height:44px; display:inline-flex; align-items:center; color:#e2d1c3; font-size:14px; text-underline-offset:5px; text-decoration:underline; overflow-wrap:anywhere; }
+.legal-footer-links a:hover, .legal-footer-links a:focus-visible { color:#fff; }
+.legal-page-preview { width:min(700px,calc(100% - 32px)); max-height:85dvh; padding:24px; border:1px solid #c57b57; border-radius:12px; background:#fffaf4; color:#2d2d2d; }
+.legal-page-preview::backdrop { background:rgb(0 0 0 / .65); }
+.legal-page-preview button { min-height:44px; padding:8px 16px; background:#2d2d2d; color:#fff; border-radius:6px; }
+.legal-page-preview > p { margin-top:16px; font-size:13px; }
+.legal-page-preview h2 { margin:16px 0; font-size:28px; }
+#legal-preview-body { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.8; }
 :root {
     --copper: #c57b57;
     --charcoal: #1c1c1c;

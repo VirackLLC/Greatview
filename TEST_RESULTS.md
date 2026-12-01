@@ -1,5 +1,14 @@
 # Owner photo manager verification
 
+## Editable legal pages
+
+- Verified results: **32 unit/API tests**, **22 legal-page browser checks**, **45 existing website-editor browser checks**, ad-tracking regression, isolated PostgreSQL authorization/publishing checks, and the Vercel static build all passed.
+- Added model/API checks for blank hidden defaults, old content compatibility, validation limits, unique stable page IDs, safe plain-text rendering, metadata escaping, published-only public routes, and 404/503 behavior.
+- Added isolated PostgreSQL coverage for private legal drafts, validation, publish/hide/delete, anonymous denial, and protecting private/published legal pages from older editors that omit them. The migration is also reapplied to verify rerunnability.
+- Browser fixtures cover 320px/390px touch layouts and 1440px desktop: rename/edit, footer preview, private draft persistence, cancelled/confirmed publication, standalone page rendering, discard, add/reorder/delete confirmation, blank-page validation, hide/unpublish, and missing-migration guidance.
+- The existing ad-tracking test passed with no external ad requests or conversions.
+- These checks use synthetic accounts/responses and temporary PostgreSQL, not real signed-in Supabase sessions. No external migrations, GitHub pushes, or production deployments were performed for this extension. See `LEGAL_PAGES_SETUP.md` for rollout.
+
 ## Production release preparation
 
 The website editor was reconciled with the newer production photo-limit removal. The frontend, preview, and SQL retain the absence of fixed gallery/service-album photo counts.
