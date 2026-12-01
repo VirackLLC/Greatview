@@ -5,6 +5,7 @@ import { renderWebsiteEditor, drawLogo, drawSections, normalizeContent, validate
 import { changedAreas, publishErrorMessage } from '../shared/website-editor.mjs';
 import { defaultLegalPages } from '../shared/legal-pages.mjs';
 import { defaultCommercial, normalizeCommercial, validateCommercial, commercialLaunchIssues, COMMERCIAL_REFERENCE } from '../shared/commercial.mjs';
+import { publicationVisibilityWarnings, updateSectionVisibility } from './section-visibility.js';
 
 const $ = id => document.getElementById(id);
 let client, user, content, savedContent, publishedContent, version, draftVersion, draftBaseVersion, selected, uploadTarget, draggedId, draggedServiceId, expandedServices = new Set(), originalServices = [];
@@ -113,7 +114,13 @@ function markDirty() {
   $('save-draft').disabled = !dirty || busy;
   $('save').disabled = !unpublished || busy;
   $('discard').disabled = (!dirty && !persistentDraft) || busy;
-  if (content) { preview(); updateCommercialStatus(); }
+  if (content) {
+    updateSectionVisibility(editingContent(), editingMode, () => {
+      drawSections(editingContent().website, () => markDirty());
+      markDirty();
+    });
+    preview(); updateCommercialStatus();
+  }
 }
 function setBusy(value) {
   busy = value;
@@ -1108,7 +1115,9 @@ $('save').addEventListener('click', async () => {
   if (validationError) { message('save-status', validationError, true); return; }
   const changes = changedAreas(publishedContent, snapshot);
   if (!changes.length) return;
-  if (!confirm(`Publish these changes to your live website?\n\n${changes.map(area => `• ${area}`).join('\n')}\n\nYour saved draft will become public.`)) return;
+  const visibilityWarnings = publicationVisibilityWarnings(snapshot);
+  const visibilityNotice = visibilityWarnings.length ? `\n\nVisibility reminders:\n${visibilityWarnings.map(warning => `• ${warning}`).join('\n')}` : '';
+  if (!confirm(`Publish these changes to your live website?\n\n${changes.map(area => `• ${area}`).join('\n')}${visibilityNotice}\n\nYour section visibility choices will be preserved.`)) return;
   setBusy(true); message('save-status', 'Preparing your changes for publication…');
   let publishedSuccessfully = false;
   try {
@@ -1138,7 +1147,10 @@ $('save').addEventListener('click', async () => {
     render(); renderServiceArea(); renderLicense();
     drawViewEditor();
     markDirty();
-    message('save-status', 'Published. Your changes are now live on the website.');
+    const remainingWarnings = publicationVisibilityWarnings(publishedContent);
+    message('save-status', remainingWarnings.length
+      ? `Published. ${remainingWarnings.join(' ')} Turn on the sections you want visitors to see, then publish again.`
+      : 'Published. Your changes are now live on the website.');
   } catch (error) {
     message('save-status', publishedSuccessfully
       ? 'Your changes are live, but the editor could not refresh the saved-draft status. Reload the page to confirm everything is up to date.'

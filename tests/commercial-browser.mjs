@@ -159,7 +159,22 @@ try {
       await page.locator('#photo-upload').setInputFiles({ name: 'fixture-service.png', mimeType: 'image/png', buffer: Buffer.from(photo, 'base64') });
       await expect(page.locator('.service-photo-grid img')).toHaveCount(1);
       await page.locator('#website-spotlightTitle').fill('Commercial fixture spotlight');
-      for (const label of ['Show Services', 'Show Project Gallery', 'Show Project Spotlight']) await page.getByRole('checkbox', { name: label, exact: true }).check();
+      await expect(page.locator('[data-photo-visibility="services"]')).toContainText('Hidden on the website');
+      await page.locator('#show-commercial').check();
+      let confirmation;
+      page.once('dialog', async dialog => { confirmation = dialog.message(); await dialog.accept(); });
+      await page.locator('#save').click();
+      await expect(page.locator('#save-status')).toContainText('Commercial Services is hidden');
+      expect(confirmation).toContain('Commercial Project Gallery is hidden');
+      publicState.content = structuredClone(state.content);
+      await publicPage.reload();
+      await publicPage.getByRole('radio', { name: 'Commercial', exact: true }).click();
+      await expect(publicPage.locator('#services')).toBeHidden();
+      for (const label of ['Services', 'Project Gallery', 'Project Spotlight']) {
+        await page.getByRole('checkbox', { name: `Display ${label} on website`, exact: true }).check();
+        await expect(page.getByRole('checkbox', { name: `Show ${label}`, exact: true })).toBeChecked();
+      }
+      await expect(page.locator('[data-photo-visibility="services"]')).toContainText('Selected to appear');
       await page.locator('#save-draft').click();
       await expect(page.locator('#save-status')).toContainText('Draft saved privately');
       expect(state.draft.content.commercial.services[0].title).toBe('Commercial test paving');

@@ -31,7 +31,7 @@ try {
     await expect(baseline.locator('#business-license')).toBeHidden();
   });
   await baseline.screenshot({ path: 'generated-artifacts/browser/homepage-desktop.png' });
-  await baseline.locator('header button').click();
+  await baseline.locator('#header-quote').click();
   await check('quote modal and local no-email guard work', async () => {
     await baseline.getByPlaceholder('Your Name').fill('Browser test');
     await baseline.getByPlaceholder('Phone Number').fill('555-0100');
@@ -278,7 +278,7 @@ try {
         return rect.left >= 0 && rect.right <= innerWidth;
       })).toBe(true);
     });
-    await page.locator('header button').click();
+    await page.locator('#header-quote').click();
     await check(`${name}: quote form lists the currently published services`, async () => {
       const options = await page.locator('#quote-service option').allTextContents();
       expect(options).toEqual(['Pavers', 'Artificial Turf', 'Gravel', 'Outdoor Kitchens', 'Custom Designs']);
