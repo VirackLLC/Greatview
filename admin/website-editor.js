@@ -123,6 +123,7 @@ export function drawSections(website, onChange = () => {}) {
         const target = index + direction;
         [website.sections[index], website.sections[target]] = [website.sections[target], website.sections[index]];
         drawSections(website, onChange);
+        root.querySelectorAll('.section-order-actions')[target]?.querySelector('button:not(:disabled)')?.focus();
         onChange();
       });
       actions.append(button);

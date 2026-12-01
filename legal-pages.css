@@ -26,6 +26,11 @@ a { color: var(--legal-accent); text-underline-offset: .2em; overflow-wrap:anywh
 .legal-back, .legal-footer-links a { display:inline-flex; align-items:center; min-height:44px; }
 .legal-footer-brand { overflow-wrap:anywhere; max-width:100%; }
 a:hover { color: var(--legal-ink); }
+:focus-visible { outline: 3px solid #173f39; outline-offset: 4px; }
+.legal-skip { position:fixed; top:8px; left:8px; z-index:5; padding:10px 16px; background:#292721; color:#fff; transform:translateY(-160%); }
+.legal-skip:focus { transform:none; color:#fff; }
+.legal-brand { display:inline-flex; min-height:44px; align-items:center; }
+@media (forced-colors: active) { :focus-visible { outline:3px solid Highlight; } }
 .legal-shell { width: min(100% - 36px, 840px); margin: 0 auto; padding: 34px 0 56px; }
 .legal-topline { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding-bottom: 22px; border-bottom: 1px solid var(--legal-line); }
 .legal-brand { color: var(--legal-ink); font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-decoration: none; text-transform: uppercase; }

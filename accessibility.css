@@ -1,0 +1,305 @@
+/*
+ * Greatview public-site accessibility layer
+ * Load after style.css. Additive overrides only: existing content, palette and
+ * composition remain intact while contrast and interaction affordances improve.
+ */
+
+:root {
+    --gv-focus: #173f39;
+    --gv-focus-on-dark: #f5c6a8;
+    --gv-copper-ink: #81442e;
+    --gv-copper-button: #80412c;
+    --gv-copper-on-dark: #f0b18e;
+    --gv-header-surface: rgba(250, 246, 240, .97);
+    --gv-header-edge: #b97856;
+    scroll-padding-top: calc(var(--header-height, 100px) + 16px);
+    scroll-padding-bottom: 100px;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+/* Keep keyboard targets clear of the fixed header and floating quote control. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus {
+    scroll-margin-block: calc(var(--header-height, 100px) + 16px) 100px;
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--gv-focus);
+    outline-offset: 3px;
+    position: relative;
+    z-index: 2;
+}
+
+/* A warm, consistent header surface protects text over every hero photograph. */
+#main-header,
+#main-header.scrolled {
+    color: #29231f;
+    background: var(--gv-header-surface);
+    border-bottom: 1px solid rgba(129, 68, 46, .42);
+    box-shadow: 0 3px 16px rgba(39, 30, 24, .12);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+}
+
+#main-header::before {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 3px;
+    background: var(--gv-header-edge);
+    content: "";
+    pointer-events: none;
+}
+
+#main-header > div {
+    min-width: 0;
+}
+
+#main-header > div > a:first-child {
+    min-width: 0;
+    min-height: 44px;
+    color: #29231f;
+}
+
+#main-header nav a {
+    min-height: 44px;
+    color: #29231f;
+}
+
+#main-header nav a[href^="tel:"] {
+    color: var(--gv-copper-ink);
+}
+
+#main-header .text-copper,
+#main-header.scrolled .text-copper {
+    color: var(--gv-copper-ink);
+}
+
+/* Keep copper recognizable while ensuring white button labels have strong contrast.
+   The tint remains in the same warm family for every owner-selectable palette. */
+.bg-copper {
+    background-color: var(--gv-copper-button) !important;
+}
+
+.text-copper,
+.service-gallery-eyebrow {
+    color: var(--gv-copper-ink);
+}
+
+.bg-charcoal .text-copper,
+.bg-charcoal.text-white .text-copper,
+.hero-section .text-copper,
+footer .text-copper,
+.public-lightbox .text-copper {
+    color: var(--gv-copper-on-dark);
+}
+
+@supports (color: color-mix(in srgb, red, black)) {
+    :root {
+        --gv-copper-ink: color-mix(in srgb, var(--copper) 62%, #1c1c1c);
+        --gv-copper-button: color-mix(in srgb, var(--copper) 62%, #1c1c1c);
+        --gv-copper-on-dark: color-mix(in srgb, var(--copper) 58%, #fff);
+    }
+}
+
+/* Existing muted stone utilities are too faint on pale surfaces at small sizes. */
+body .text-stone-400,
+body .text-stone-500,
+body .text-stone-300 {
+    color: #62584f;
+}
+
+.bg-charcoal .text-stone-400,
+.bg-charcoal .text-stone-500,
+.bg-charcoal .text-stone-300,
+footer .text-stone-400,
+footer .text-stone-500,
+footer .text-stone-300,
+.public-lightbox .lightbox-count {
+    color: #d3c7bc;
+}
+
+/* Preserve readability over the existing hero photo / overlay. */
+.hero-section h1,
+.hero-section > .relative p,
+.hero-section a[href^="tel:"] {
+    text-shadow: 0 1px 3px rgba(18, 16, 14, .72);
+}
+
+/* Visible control boundaries and consistent touch dimensions. */
+button,
+input,
+select,
+textarea {
+    min-height: 44px;
+}
+
+header button,
+#sticky-cta button,
+.view-switch-option,
+.service-gallery-close,
+.lightbox-close,
+.lightbox-nav {
+    min-width: 44px;
+    min-height: 44px;
+}
+
+a[href^="tel:"],
+.legal-footer-links a {
+    min-height: 44px;
+}
+
+input,
+select,
+textarea {
+    color: #29231f;
+    border-color: #81776d;
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: #62584f;
+    opacity: 1;
+}
+
+/* Preserve a visible focus indicator on both the dark and light compositions. */
+.bg-charcoal :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+footer :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+.public-lightbox :where(button, [tabindex]):focus-visible {
+    outline-color: var(--gv-focus-on-dark);
+}
+
+/* At narrow widths keep the existing logo and quote action usable without overflow. */
+@media (max-width: 420px) {
+    #main-header {
+        padding-right: 12px;
+        padding-left: 12px;
+    }
+
+    #main-header > div {
+        gap: 8px;
+    }
+
+    #main-header > div > a:first-child {
+        gap: 8px;
+    }
+
+    #main-header [data-brand-logo] {
+        width: 48px;
+        height: 48px;
+        flex: 0 0 48px;
+    }
+
+    #main-header > div > button {
+        flex: 0 0 auto;
+        padding: 10px 14px;
+        font-size: 10px;
+        letter-spacing: .06em;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0s !important;
+    }
+}
+
+.skip-link {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 150;
+    padding: 12px 18px;
+    background: #1c1c1c;
+    color: #fff;
+    transform: translateY(-180%);
+    border: 2px solid #fff;
+}
+.skip-link:focus { transform: none; position: fixed; z-index: 150; }
+#main-header nav a { display: inline-flex; align-items: center; }
+#main-header .public-navigation { flex-wrap: wrap; justify-content: center; }
+.hero-section {
+    height: auto;
+    min-height: 100svh;
+    padding-top: calc(var(--header-height, 100px) + 24px);
+    padding-bottom: 60px;
+}
+.hero-section > .relative { padding-top: 0; }
+.hero-section:has(#view-switch:not([hidden])) {
+    padding-top: calc(var(--header-height, 100px) + 24px);
+}
+#quote-modal { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; overflow: auto; }
+#quote-modal[open] { display: flex; }
+#quote-modal > div { max-height: calc(100dvh - 32px); overflow-y: auto; }
+#quote-modal :is(input, textarea, select) { font-size: 16px; }
+#quote-modal .quote-field-label { margin-bottom: -.5rem; font-size: .8rem; }
+#quote-modal #quote-title { padding-right: 24px; }
+#quote-status:not(:empty) { padding: 12px; border: 1px solid #925139; color: #54291e; background: #fff4e9; }
+#quote-modal > div > button { min-width: 44px; color: #51483f; }
+button, a, p, h1, h2, h3 { overflow-wrap: anywhere; }
+.hero-section > .relative > div { min-width: 0; }
+.view-switch-indicator { background: var(--gv-copper-on-dark); }
+/* Bound the brightest possible background, including future owner uploads. */
+.hero-section #homepage-cover { filter: brightness(.3); }
+.animate-pulse { animation: none !important; }
+footer a { display: inline-flex; min-height: 44px; align-items: center; }
+@media (max-width: 900px) {
+    #main-header > div { flex-wrap: wrap; row-gap: 4px; }
+    #main-header .public-navigation { order: 3; width: 100%; gap: 4px 16px; }
+    #main-header .public-navigation a { font-size: .6875rem; letter-spacing: .05em; }
+    #main-header, #main-header.scrolled { padding-top: 8px; padding-bottom: 4px; }
+    .hero-section a[href^="tel:"] { padding-inline: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .hero-reveal, .reveal-left, .reveal-right, .section-header { opacity: 1 !important; transform: none !important; }
+}
+@media (max-height: 500px) {
+    #main-header, #main-header.scrolled { position: relative; }
+    .hero-section { padding-top: 24px; }
+    #sticky-cta { position: static; display: none; }
+}
+
+@media (forced-colors: active) {
+    #main-header,
+    #main-header.scrolled {
+        color: CanvasText;
+        background: Canvas;
+        border-bottom: 1px solid CanvasText;
+        box-shadow: none;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+
+    #main-header::before {
+        background: Highlight;
+    }
+
+    :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+        outline: 3px solid Highlight;
+        outline-offset: 3px;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+        border: 1px solid ButtonText;
+    }
+
+    .bg-copper,
+    #main-header button {
+        color: ButtonText !important;
+        background: ButtonFace !important;
+        border: 1px solid ButtonText;
+    }
+}

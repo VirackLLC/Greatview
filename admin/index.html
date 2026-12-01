@@ -15,7 +15,7 @@
   <a class="skip-link" href="#main-content">Skip to content</a>
 
   <header class="topbar">
-    <a class="brand" href="/admin" aria-label="Greatview Hardscape owner page">
+    <a class="brand" href="/admin">
       <span class="brand-mark" aria-hidden="true">G</span>
       <span class="brand-name">Greatview <span>Hardscape</span></span>
     </a>
@@ -24,7 +24,7 @@
     </a>
   </header>
 
-  <main id="main-content" class="page-shell">
+  <main id="main-content" class="page-shell" tabindex="-1">
     <p id="loading-status" class="loading-status" role="status">Getting your photo studio ready…</p>
 
     <section id="login-panel" class="panel auth-panel" hidden aria-labelledby="login-title">
@@ -187,7 +187,7 @@
               <button id="preview-mobile" class="button button-secondary" type="button" aria-pressed="false">Mobile</button>
             </div>
           </div>
-          <div id="preview-frame-wrap" class="preview-frame-wrap">
+          <div id="preview-frame-wrap" class="preview-frame-wrap" tabindex="0" role="region" aria-label="Scrollable website preview">
             <iframe id="website-preview" title="Website preview of your current edits" src="/?editor-preview=1" loading="lazy"></iframe>
           </div>
         </section>

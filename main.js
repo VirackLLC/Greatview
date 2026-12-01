@@ -3,6 +3,7 @@
  * Lead generation focus with 5 Core Services and Portfolio Management
  */
 import { loadSiteContent, applyWebsite } from './site-content.js';
+import './public-accessibility.js';
 import { SERVICE_ICONS, normalizeServices } from './shared/content.mjs';
 import { COMMERCIAL_REFERENCE, normalizeCommercial, validateCommercial, viewContent } from './shared/commercial.mjs';
 
@@ -16,25 +17,31 @@ let activeWebsite = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
     const editorPreview = new URLSearchParams(location.search).get('editor-preview') === '1';
-    lucide.createIcons();
-    gsap.registerPlugin(ScrollTrigger);
+    window.lucide?.createIcons();
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (window.gsap && window.ScrollTrigger) gsap.registerPlugin(ScrollTrigger);
 
 
-    gsap.to('.hero-reveal', {
+    if (window.gsap && !reducedMotion) gsap.to('.hero-reveal', {
         opacity: 1,
         y: 0,
         duration: 1.2,
         ease: 'power3.out',
         delay: 0.1
     });
+    else document.querySelectorAll('.hero-reveal').forEach(el => {
+        el.style.opacity = '1'; el.style.transform = 'none';
+    });
 
 
     const stickyCta = document.getElementById('sticky-cta');
     window.addEventListener('scroll', () => {
         if (window.scrollY > 400) {
+            stickyCta.hidden = false;
             stickyCta.classList.remove('translate-y-24', 'opacity-0');
             stickyCta.classList.add('translate-y-0', 'opacity-100');
         } else {
+            stickyCta.hidden = true;
             stickyCta.classList.add('translate-y-24', 'opacity-0');
         }
     });
@@ -82,6 +89,10 @@ modalForm.addEventListener('submit', async (e) => {
 
     btn.innerText = 'PROCESSING...';
     btn.disabled = true;
+    modalForm.setAttribute('aria-busy', 'true');
+    const quoteStatus = document.getElementById('quote-status');
+    quoteStatus.setAttribute('role', 'status');
+    quoteStatus.textContent = 'Sending your request…';
 
     const formData = {
         name: modalForm.querySelector('input[placeholder="Your Name"]').value,
@@ -106,18 +117,22 @@ modalForm.addEventListener('submit', async (e) => {
         if (res.ok) {
             document.getElementById('form-container').classList.add('hidden');
             document.getElementById('success-message').classList.remove('hidden');
+            document.getElementById('success-message').focus();
             modalForm.reset();
             if (data?.success === true) window.gvTrackLead?.();
         } else {
-            alert(data.error || 'Something went wrong.');
+            quoteStatus.textContent = data.error || 'Your request could not be sent. Please try again or call us.';
+            quoteStatus.setAttribute('role', 'alert');
         }
 
     } catch (err) {
-        alert('Network error.');
+        quoteStatus.textContent = 'Your request could not be sent. Check your connection and try again, or call us.';
+        quoteStatus.setAttribute('role', 'alert');
     }
 
     btn.innerText = originalText;
     btn.disabled = false;
+    modalForm.removeAttribute('aria-busy');
 });
 if (editorPreview) {
     document.addEventListener('click', event => {
@@ -134,7 +149,8 @@ if (editorPreview) {
     setupViewSwitch(editorPreview);
 
 
-    gsap.utils.toArray('.reveal-left, .reveal-right, .section-header').forEach(el => {
+    document.querySelectorAll('.reveal-left, .reveal-right, .section-header').forEach(el => {
+        if (!window.gsap || !window.ScrollTrigger || reducedMotion) { el.style.opacity = '1'; el.style.transform = 'none'; return; }
         gsap.to(el, {
             scrollTrigger: {
                 trigger: el,
@@ -303,7 +319,7 @@ function renderServices(services) {
         card.append(imageButton, details);
         grid.appendChild(card);
     });
-    lucide.createIcons();
+    window.lucide?.createIcons();
 }
 
 function servicePhotos(service) {
@@ -384,7 +400,7 @@ function renderGallery(items) {
         div.addEventListener('click', () => openLightbox(items, index));
         grid.appendChild(div);
     });
-    lucide.createIcons();
+    window.lucide?.createIcons();
 }
 
 function updateLightbox() {
@@ -400,7 +416,7 @@ function updateLightbox() {
         : '';
     document.getElementById('lightbox-prev').hidden = lightboxItems.length < 2;
     document.getElementById('lightbox-next').hidden = lightboxItems.length < 2;
-    if (lb.open) {
+    if (lb.open && window.gsap && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         gsap.fromTo(img, { scale: 0.97, opacity: 0.7 }, { scale: 1, opacity: 1, duration: 0.2 });
     }
 }

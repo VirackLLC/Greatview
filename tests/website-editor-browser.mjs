@@ -71,7 +71,7 @@ try {
     await page.getByRole('button', { name: 'Move up Services', exact: true }).click();
     await check(`${name}: preview hides eligible sections and reorders safely`, async () => {
       await expect(frame.locator('#gallery')).toBeHidden();
-      await expect.poll(() => frame.locator('body > section[id]').evaluateAll(nodes => nodes.map(node => node.id).filter(id => ['spotlight','services','gallery'].includes(id)))).toEqual(['services','spotlight','gallery']);
+      await expect.poll(() => frame.locator('#main-content > section[id]').evaluateAll(nodes => nodes.map(node => node.id).filter(id => ['spotlight','services','gallery'].includes(id)))).toEqual(['services','spotlight','gallery']);
     });
     const png = await page.evaluate(async () => {
       const canvas = document.createElement('canvas'); canvas.width = 300; canvas.height = 300;
