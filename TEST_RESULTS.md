@@ -1,5 +1,15 @@
 # Owner photo manager verification
 
+## Commercial view extension
+
+- **38 unit/API tests passed.** The 22 distinct Commercial browser checks passed across focused viewport runs; four additional visual checks passed for reference credit, control spacing, selected-button contrast and reduced motion. Existing regressions passed: 45 Website Editor, 22 legal-page, 33 photo/account and two ad-tracking browser scenarios. Build and isolated database policy checks passed.
+- Added isolated Commercial model/inquiry checks covering off-by-default state, independent content, shared identity, private-only reference image, launch constraints, property-type validation and email inclusion, published service lookup, and disabled Commercial inquiry rejection.
+- Temporary PostgreSQL checks cover hidden drafts, real-photo launch requirements, optional-section readiness, old-client preservation, authenticated-only access, and hide/re-enable without content loss. No connected database was modified.
+- Browser fixtures exercise 320px, 390px and 1440px layouts: private reference preview, optimized uploads, separate services/gallery/spotlight, Residential preservation, saved draft reload, hidden/live state, keyboard switching, section restoration, property-type inquiries and visibility toggling without data loss.
+- Existing Website Editor and ad-tracking browser regressions passed. No real email or ad conversion was sent.
+- The feature remains **off** by default. No GitHub push, external database upgrade or production release was performed for this extension. See `COMMERCIAL_SETUP.md` before release.
+- The current development preview's `/api/config` returns **503**, so its real owner login/save connection is not configured. The signed-in UI and persistence checks above used test fixtures, not live Supabase accounts. Connect staging before real account acceptance; never bypass auth to show the editor.
+
 ## Editable legal pages
 
 - Verified results: **32 unit/API tests**, **22 legal-page browser checks**, **45 existing website-editor browser checks**, ad-tracking regression, isolated PostgreSQL authorization/publishing checks, and the Vercel static build all passed.

@@ -1,13 +1,15 @@
 import { TEXT_FIELDS, SECTION_OPTIONS, PALETTES, FONT_PAIRS, normalizeWebsite, validateWebsite } from '../shared/website-editor.mjs';
 import { renderLegalPages } from './legal-pages.js';
+import { COMMERCIAL_TEXT_KEYS, normalizeCommercial } from '../shared/commercial.mjs';
 
 const copy = value => JSON.parse(JSON.stringify(value));
 
-export function renderWebsiteEditor(website, onChange) {
+export function renderWebsiteEditor(website, onChange, { commercial = false } = {}) {
   const root = document.getElementById('website-fields');
   root.replaceChildren();
   const groups = new Map();
   for (const field of TEXT_FIELDS) {
+    if (commercial && !COMMERCIAL_TEXT_KEYS.includes(field.key)) continue;
     if (!groups.has(field.group)) groups.set(field.group, []);
     groups.get(field.group).push(field);
   }
@@ -137,6 +139,7 @@ export function validateWebsiteSnapshot(website) {
 export function normalizeContent(content) {
   const normalized = copy(content);
   normalized.website = normalizeWebsite(content?.website);
+  if (Object.hasOwn(normalized, 'commercial')) normalized.commercial = normalizeCommercial(normalized.commercial);
   return normalized;
 }
 
@@ -144,7 +147,7 @@ export function snapshotDraft(content) {
   return normalizeContent(content);
 }
 
-export function sendPreview(iframe, content) {
+export function sendPreview(iframe, content, previewMode = 'residential') {
   if (!iframe?.contentWindow || !content) return;
-  iframe.contentWindow.postMessage({ type: 'greatview-editor-preview', content: snapshotDraft(content) }, location.origin);
+  iframe.contentWindow.postMessage({ type: 'greatview-editor-preview', content: snapshotDraft(content), previewMode }, location.origin);
 }

@@ -1,3 +1,13 @@
+/* Commercial is a scoped editing mode, never a second account or dashboard. */
+.edit-view-selector { display:flex; flex-wrap:wrap; gap:8px; margin:16px 0; }
+.edit-view-selector button { flex:1; min-height:48px; }
+.commercial-controls .edit-view-selector button[aria-pressed="true"] { color:#fffaf5; background:#8b492e; border-color:#8b492e; }
+.commercial-visibility-label { display:flex; align-items:center; flex-wrap:wrap; gap:10px; min-height:48px; font-weight:600; }
+.commercial-visibility-label input { width:24px; height:24px; accent-color:#8b492e; }
+#commercial-live-status { border:1px solid currentColor; border-radius:99px; padding:4px 12px; font-size:12px; }
+.commercial-reference-photo { width:100%; max-width:400px; border-radius:12px; margin-top:14px; }
+#commercial-photo-details { margin-top:20px; }
+#commercial-hero-alt { font-size:16px; }
 @import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap");
 
 :root {

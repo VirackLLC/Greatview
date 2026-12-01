@@ -84,6 +84,17 @@
       </div>
 
       <p id="editor-status" class="status-message" role="status" aria-live="polite"></p>
+      <section class="content-section commercial-controls" aria-labelledby="view-editor-title">
+        <h2 id="view-editor-title">Website view</h2>
+        <div class="edit-view-selector" role="group" aria-label="Choose the website view to edit">
+          <button id="edit-residential" class="button button-secondary" type="button" aria-pressed="true">Residential</button>
+          <button id="edit-commercial" class="button button-secondary" type="button" aria-pressed="false">Commercial</button>
+        </div>
+        <p class="field-hint">Each view has its own text, services and project photos. Branding, contact details, legal pages and license information are shared.</p>
+        <label class="commercial-visibility-label" for="show-commercial"><input id="show-commercial" type="checkbox"> Show Commercial on website <strong id="commercial-live-status" role="status">Hidden</strong></label>
+        <p id="commercial-pending-status" class="field-hint" role="status"></p>
+        <p id="commercial-launch-help" class="field-hint" role="status"></p>
+      </section>
 
       <section class="content-section account-access" aria-labelledby="account-access-title">
         <div class="account-access-heading">
@@ -191,6 +202,15 @@
           </div>
         </div>
         <div id="main-photos" class="photo-grid"></div>
+        <div id="commercial-photo-details" hidden>
+          <div class="field-group">
+            <label for="commercial-hero-alt">Describe the Commercial hero photo</label>
+            <input id="commercial-hero-alt" type="text" maxlength="300" placeholder="Describe what the photo shows">
+            <span class="field-hint">Used by visitors who use screen readers. Required before Commercial can go live.</span>
+          </div>
+          <img id="commercial-reference-photo" class="commercial-reference-photo" alt="Commercial plaza design reference, not Greatview project work" hidden>
+          <p class="field-hint">When no hero is uploaded, the private preview uses <strong>Design reference · A.R. Mays Construction</strong>. Replace it using Add Photo above before launch. This reference is not presented as Greatview’s work.</p>
+        </div>
       </section>
 
       <section class="content-section" aria-labelledby="services-title">

@@ -23,6 +23,10 @@ export async function installOwnerMock(page, options = {}) {
   await page.route('https://testproject.supabase.co/**', async route => {
     const request = route.request();
     const url = new URL(request.url());
+    if (url.pathname === '/rest/v1/rpc/commercial_ready') {
+      if (options.missingCommercialSetup) return route.fulfill({ status: 404, json: { code: 'PGRST202', message: 'Missing Commercial upgrade' } });
+      return route.fulfill({ json: state.canEdit && state.hasAccess && !state.passwordChangeRequired });
+    }
     state.calls.push(`${request.method()} ${url.pathname}`);
     if (url.pathname === '/auth/v1/token') {
       const body = request.postDataJSON();

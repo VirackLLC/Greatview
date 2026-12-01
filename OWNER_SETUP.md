@@ -9,6 +9,8 @@ The HTML/CSS/JavaScript public website, existing Cloudinary images, contact info
 
 ## Website-editor upgrade for an existing installation
 
+For the optional Residential/Commercial extension, see **[COMMERCIAL_SETUP.md](COMMERCIAL_SETUP.md)**. It requires `supabase/commercial.sql` after the existing legal-page upgrade. Commercial remains off until the owner completes its photos and explicitly publishes the visibility toggle.
+
 For the optional admin-editable privacy/terms/footer pages, see **[LEGAL_PAGES_SETUP.md](LEGAL_PAGES_SETUP.md)**. Apply `supabase/legal-pages.sql` after the website-editor migration and before releasing that extension. Do not reseed an existing website.
 
 Do this on an isolated staging Supabase project and Vercel Preview first. Do not point testing at production: both uploads and publishing affect whichever Supabase project is configured.

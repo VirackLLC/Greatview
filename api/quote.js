@@ -7,10 +7,11 @@ const escapeHTML = value => value.replace(/[&<>"']/g, character => ({
 }[character]));
 
 // Injectable providers let tests verify quote delivery without sending real email.
-async function getPublishedServiceNames() {
+async function getPublishedServiceNames(propertyType = 'Residential') {
   const config = getPublicConfig();
   if (!config) {
     if (process.env.SUPABASE_URL || process.env.SUPABASE_ANON_KEY) throw new Error('Published services are unavailable');
+    if (propertyType === 'Commercial') throw Object.assign(new Error('Commercial inquiries are not enabled.'), { code: 'COMMERCIAL_HIDDEN' });
     return defaults;
   }
   const response = await fetch(`${config.url.replace(/\/$/, '')}/rest/v1/site_content?id=eq.1&select=content`, {
@@ -19,15 +20,19 @@ async function getPublishedServiceNames() {
   });
   if (!response.ok) throw new Error('Published services are unavailable');
   const rows = await response.json();
-  const services = rows[0]?.content?.services;
+  const content = rows[0]?.content;
+  if (propertyType === 'Commercial' && content?.commercial?.enabled !== true) {
+    throw Object.assign(new Error('Commercial inquiries are not enabled.'), { code: 'COMMERCIAL_HIDDEN' });
+  }
+  const services = propertyType === 'Commercial' ? content.commercial.services : content?.services;
   if (!Array.isArray(services)) throw new Error('Published services are unavailable');
-  if (services.length === defaults.length && services.every(service => service === null || typeof service === 'string')) {
+  if (propertyType === 'Residential' && services.length === defaults.length && services.every(service => service === null || typeof service === 'string')) {
     return defaults;
   }
   if (!services.every(service => service && typeof service.title === 'string')) {
     throw new Error('Published services are unavailable');
   }
-  return services.map(service => service.title);
+  return services.length ? services.map(service => service.title) : [`${propertyType} project`];
 }
 
 function createQuoteHandler(getResend, getServiceNames = getPublishedServiceNames) {
@@ -35,6 +40,10 @@ function createQuoteHandler(getResend, getServiceNames = getPublishedServiceName
     res.setHeader('Cache-Control', 'no-store');
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
     const body = req.body || {};
+    const propertyType = body.propertyType === undefined ? 'Residential' : body.propertyType;
+    if (!['Residential', 'Commercial'].includes(propertyType)) {
+      return res.status(400).json({ error: 'Please choose Residential or Commercial.' });
+    }
     const limits = { name: 160, phone: 80, email: 254, service: 80, message: 5000 };
     for (const [key, limit] of Object.entries(limits)) {
       if (typeof body[key] !== 'string' || body[key].length > limit) {
@@ -47,8 +56,9 @@ function createQuoteHandler(getResend, getServiceNames = getPublishedServiceName
     }
     let allowedServices;
     try {
-      allowedServices = await getServiceNames();
-    } catch {
+      allowedServices = await getServiceNames(propertyType);
+    } catch (error) {
+      if (error.code === 'COMMERCIAL_HIDDEN') return res.status(400).json({ error: 'Commercial inquiries are not enabled. Please call us instead.' });
       return res.status(503).json({ error: 'The service list is temporarily unavailable. Please call us instead.' });
     }
     if (!allowedServices.includes(service)) {
@@ -61,6 +71,7 @@ function createQuoteHandler(getResend, getServiceNames = getPublishedServiceName
         subject: `New Consultation - ${service}`,
         html: `
           <h2>New Lead</h2>
+          <p><strong>Property type:</strong> ${propertyType}</p>
           <p><strong>Name:</strong> ${escapeHTML(name)}</p>
           <p><strong>Phone:</strong> ${escapeHTML(phone)}</p>
           <p><strong>Email:</strong> ${escapeHTML(email)}</p>

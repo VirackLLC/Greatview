@@ -2,11 +2,17 @@
  * Main Logic for Greatview Hardscape
  * Lead generation focus with 5 Core Services and Portfolio Management
  */
-import { loadSiteContent } from './site-content.js';
+import { loadSiteContent, applyWebsite } from './site-content.js';
 import { SERVICE_ICONS, normalizeServices } from './shared/content.mjs';
+import { COMMERCIAL_REFERENCE, normalizeCommercial, validateCommercial, viewContent } from './shared/commercial.mjs';
 
 let lightboxItems = [];
 let lightboxIndex = 0;
+let rootContent = null;
+let currentMode = 'residential';
+let currentServices = [];
+let commercialAvailable = false;
+let activeWebsite = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
     const editorPreview = new URLSearchParams(location.search).get('editor-preview') === '1';
@@ -38,22 +44,29 @@ document.addEventListener('DOMContentLoaded', async () => {
         const response = await fetch('data.json', { cache: 'no-store' });
         if (!response.ok) throw new Error('Website data could not be loaded');
         const data = await loadSiteContent(await response.json());
-        renderServices(data.services);
-        renderServiceOptions(data.services);
-        renderGallery(data.gallery);
+        rootContent = data.content;
+        commercialAvailable = Boolean(rootContent.commercial?.enabled) && !validateCommercial(rootContent.commercial, { launch: true });
+        applyMode('residential');
     } catch (error) {
 
         const services = normalizeServices(getFallbackServices(), getFallbackServices());
+        rootContent = {
+            services, gallery: getFallbackGallery(), commercial: normalizeCommercial(undefined),
+            website: { sections: [{ id: 'spotlight', visible: true }, { id: 'services', visible: true }, { id: 'gallery', visible: true }] }
+        };
+        activeWebsite = rootContent.website;
+        currentServices = services;
         renderServices(services);
-        renderServiceOptions(services);
-        renderGallery(getFallbackGallery());
+        renderServiceOptions(services, 'residential');
+        renderGallery(rootContent.gallery);
     }
 
     window.addEventListener('greatview-preview-content', event => {
         const snapshot = event.detail;
-        renderServices(snapshot.services);
-        renderServiceOptions(snapshot.services);
-        renderGallery(snapshot.gallery);
+        rootContent = snapshot.rootContent || snapshot;
+        currentMode = snapshot.previewMode === 'commercial' ? 'commercial' : 'residential';
+        commercialAvailable = Boolean(rootContent.commercial?.enabled) && !validateCommercial(rootContent.commercial, { launch: true });
+        applyMode(currentMode, true);
     });
     if (editorPreview && parent !== window) parent.postMessage({ type: 'greatview-preview-ready' }, location.origin);
 
@@ -74,7 +87,8 @@ modalForm.addEventListener('submit', async (e) => {
         name: modalForm.querySelector('input[placeholder="Your Name"]').value,
         phone: modalForm.querySelector('input[placeholder="Phone Number"]').value,
         email: modalForm.querySelector('input[placeholder="Email Address"]').value,
-        service: modalForm.querySelector('select').value,
+        propertyType: modalForm.querySelector('#quote-property-type').value,
+        service: modalForm.querySelector('#quote-service').value,
         message: modalForm.querySelector('textarea').value
     };
 
@@ -117,6 +131,8 @@ if (editorPreview) {
     document.body.dataset.editorPreview = 'true';
 }
 
+    setupViewSwitch(editorPreview);
+
 
     gsap.utils.toArray('.reveal-left, .reveal-right, .section-header').forEach(el => {
         gsap.to(el, {
@@ -133,13 +149,100 @@ if (editorPreview) {
     });
 });
 
+function applyMode(mode, preview = false) {
+    if (!rootContent) return;
+    const next = mode === 'commercial' ? 'commercial' : 'residential';
+    if (next === 'commercial' && !commercialAvailable && !preview) return;
+    const changed = currentMode !== next;
+    if (changed) {
+        lightboxItems = [];
+        lightboxIndex = 0;
+        const lightbox = document.getElementById('lightbox');
+        const serviceDialog = document.getElementById('service-gallery-dialog');
+        if (lightbox?.open) lightbox.close();
+        if (serviceDialog?.open) serviceDialog.close();
+    }
+    currentMode = next;
+    const active = viewContent(rootContent, next, { preview });
+    activeWebsite = active.website;
+    currentServices = Array.isArray(active.services) ? active.services : [];
+    // applyWebsite updates all copy, imagery, visibility, nav and section ordering in place.
+    applyWebsite(active);
+    renderServices(currentServices);
+    renderServiceOptions(currentServices, next);
+    renderGallery(Array.isArray(active.gallery) ? active.gallery : []);
+    const messageField = document.querySelector('#modal-quote-form textarea');
+    if (messageField) messageField.placeholder = next === 'commercial'
+        ? 'Tell us about your commercial project...'
+        : 'Describe your dream yard...';
+    const property = document.getElementById('quote-property-type');
+    if (property && !document.getElementById('quote-modal').classList.contains('hidden')) {
+        property.value = next === 'commercial' ? 'Commercial' : 'Residential';
+    }
+    const selector = document.getElementById('view-switch');
+    const referenceLabel = document.getElementById('commercial-reference-label');
+    if (referenceLabel) referenceLabel.hidden = !(preview && next === 'commercial' && active.hero === COMMERCIAL_REFERENCE);
+    if (selector) {
+        selector.hidden = !commercialAvailable && !preview;
+        selector.dataset.mode = next;
+        selector.querySelectorAll('[data-view]').forEach(button => {
+            const selected = button.dataset.view === next;
+            button.classList.toggle('is-selected', selected);
+            button.setAttribute('aria-checked', String(selected));
+            button.tabIndex = selected ? 0 : -1;
+        });
+    }
+    const quote = document.getElementById('quote-property-type');
+    if (quote) {
+        const commercialOption = quote.querySelector('option[value="Commercial"]');
+        if (commercialOption) commercialOption.hidden = !commercialAvailable && !preview;
+        if (quote.value === 'Commercial' && !commercialAvailable && !preview) quote.value = 'Residential';
+    }
+    document.body.dataset.viewMode = next;
+}
+
+function setupViewSwitch(editorPreview) {
+    const selector = document.getElementById('view-switch');
+    if (!selector) return;
+    selector.addEventListener('click', event => {
+        const button = event.target.closest('[data-view]');
+        if (button) applyMode(button.dataset.view, editorPreview);
+    });
+    selector.addEventListener('keydown', event => {
+        const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+        if (!keys.includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === 'Home' || event.key === 'ArrowLeft' ? 'residential' : 'commercial';
+        applyMode(next, editorPreview);
+        selector.querySelector(`[data-view="${next}"]`)?.focus();
+    });
+    const property = document.getElementById('quote-property-type');
+    property?.addEventListener('change', () => {
+        const selected = property.value === 'Commercial' ? 'commercial' : 'residential';
+        renderServiceOptions(currentServicesFor(selected), selected);
+    });
+    window.prepareQuoteModal = () => {
+        const propertySelect = document.getElementById('quote-property-type');
+        if (propertySelect) propertySelect.value = currentMode === 'commercial' ? 'Commercial' : 'Residential';
+        renderServiceOptions(currentServicesFor(currentMode), currentMode);
+    };
+}
+
+function currentServicesFor(mode) {
+    if (mode === currentMode) return currentServices;
+    if (!rootContent) return currentServices;
+    const alternate = viewContent(rootContent, mode, { preview: new URLSearchParams(location.search).get('editor-preview') === '1' });
+    return Array.isArray(alternate.services) ? alternate.services : [];
+}
+
 function renderServices(services) {
     const grid = document.getElementById('services-grid');
     if (!grid) return;
     grid.innerHTML = '';
     const section = document.getElementById('services');
-    if (section) section.hidden = services.length === 0;
-    document.querySelectorAll('a[href="#services"]').forEach(link => { link.hidden = services.length === 0; });
+    const sectionEnabled = activeWebsite?.sections?.find(item => item.id === 'services')?.visible !== false;
+    if (section) section.hidden = services.length === 0 || !sectionEnabled;
+    document.querySelectorAll('a[href="#services"]').forEach(link => { link.hidden = services.length === 0 || !sectionEnabled; });
 
     services.forEach(s => {
         const card = document.createElement('article');
@@ -239,18 +342,16 @@ function openServiceGallery(service) {
     if (!dialog.open) dialog.showModal();
 }
 
-function renderServiceOptions(services) {
-    const select = document.querySelector('#modal-quote-form select');
+function renderServiceOptions(services, mode = currentMode) {
+    const select = document.getElementById('quote-service');
     if (!select) return;
     select.replaceChildren();
     if (!services.length) {
         const option = document.createElement('option');
-        option.value = '';
-        option.textContent = 'No services available yet';
-        option.disabled = true;
-        option.selected = true;
+        option.value = mode === 'commercial' ? 'Commercial project' : 'Residential project';
+        option.textContent = option.value;
         select.append(option);
-        select.disabled = true;
+        select.disabled = false;
         return;
     }
     select.disabled = false;

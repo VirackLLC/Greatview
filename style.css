@@ -94,6 +94,81 @@ input:focus {
 .license-business-name { font-size: 1.25rem; font-weight: 700; overflow-wrap: anywhere; }
 .license-number { font-size: 1.5rem; font-weight: 700; margin-top: .25rem; }
 
+/* Public view selector stays within the existing hero composition. */
+.view-switch {
+    position: absolute;
+    z-index: 12;
+    right: 1rem;
+    bottom: clamp(1.25rem, 4vh, 2.5rem);
+    left: 1rem;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+}
+.view-switch-track {
+    position: relative;
+    display: grid;
+    width: min(100%, 30rem);
+    min-height: 60px;
+    grid-template-columns: 1fr 1fr;
+    padding: 5px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,.55);
+    border-radius: 999px;
+    background: rgba(22, 20, 19, .78);
+    box-shadow: 0 12px 36px rgba(0,0,0,.28);
+    backdrop-filter: blur(12px);
+    pointer-events: auto;
+}
+.view-switch-indicator {
+    position: absolute;
+    inset: 5px auto 5px 5px;
+    width: calc(50% - 5px);
+    border-radius: 999px;
+    background: var(--copper);
+    transition: transform .3s ease;
+}
+.view-switch[data-mode="commercial"] .view-switch-indicator { transform: translateX(100%); }
+.view-switch-option {
+    position: relative;
+    z-index: 1;
+    min-width: 0;
+    min-height: 48px;
+    padding: .65rem .8rem;
+    border: 0;
+    border-radius: 999px;
+    color: #fff;
+    background: transparent;
+    font: inherit;
+    font-size: clamp(.88rem, 2.3vw, 1.06rem);
+    font-weight: 700;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+.view-switch-option.is-selected { color: #211b17; }
+.view-switch-option:focus-visible { outline: 3px solid #fff; outline-offset: -4px; }
+.commercial-reference-label {
+    position: absolute;
+    z-index: 11;
+    right: 1rem;
+    bottom: clamp(5.5rem, 12vh, 7rem);
+    left: 1rem;
+    margin: 0;
+    color: rgba(255,255,255,.92);
+    font-size: .75rem;
+    letter-spacing: .08em;
+    text-align: center;
+    text-shadow: 0 1px 8px rgba(0,0,0,.8);
+    pointer-events: none;
+}
+.hero-section #homepage-cover { transition: opacity .32s ease; }
+.hero-section #homepage-cover.is-changing { opacity: 0; }
+#spotlight { overflow-x: clip; }
+body[data-view-mode="commercial"] .hero-section h1 { font-size: clamp(2.6rem, 9vw, 8rem); }
+.hero-section:has(#view-switch:not([hidden])) { height: auto; min-height: 100dvh; padding: 4.5rem 0 6.5rem; }
+.hero-section:has(#commercial-reference-label:not([hidden])) { padding-bottom: 9rem; }
+.quote-field-label { display:block; margin: .35rem 0 -.65rem; color:#685f56; font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+
 .service-public-image-button {
     display: block;
     width: 100%;
@@ -215,6 +290,8 @@ input:focus {
 .lightbox-count { flex: 0 0 auto; color: rgba(255,255,255,.62); }
 
 @media (max-width: 640px) {
+    .view-switch { right: .75rem; left: .75rem; }
+    .view-switch-track { min-height: 58px; }
     .service-public-image-button { height: 14rem; }
     .service-gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
     .service-gallery-photo span { min-height: 2.4rem; padding: .6rem; font-size: .74rem; }
@@ -223,6 +300,11 @@ input:focus {
     .lightbox-prev { left: .4rem; }
     .lightbox-next { right: .4rem; }
     .lightbox-caption-wrap { right: 1rem; bottom: .8rem; left: 1rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .view-switch-indicator, .hero-section #homepage-cover { transition: none; }
+    *, *::before, *::after { scroll-behavior: auto !important; }
 }
 
 @media (max-width: 360px) {

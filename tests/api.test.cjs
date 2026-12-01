@@ -101,6 +101,18 @@ test('missing configuration fails closed without affecting the original public s
   const content = response(); await contentHandler({ method: 'GET' }, content);
   assert.deepEqual(content.body, { configured: false });
 });
+test('published Commercial service lookup enforces visibility and supports empty-service inquiries', async () => {
+  process.env.SUPABASE_URL = 'https://testproject.supabase.co';
+  process.env.SUPABASE_ANON_KEY = 'sb_publishable_test-fixture';
+  let commercial = { enabled: false, services: [{ title: 'Commercial paving' }] };
+  global.fetch = async () => ({ ok: true, json: async () => [{ content: { services: [{ title: 'Pavers' }], commercial } }] });
+  await assert.rejects(getPublishedServiceNames('Commercial'), { code: 'COMMERCIAL_HIDDEN' });
+  commercial.enabled = true;
+  assert.deepEqual(await getPublishedServiceNames('Commercial'), ['Commercial paving']);
+  assert.deepEqual(await getPublishedServiceNames('Residential'), ['Pavers']);
+  commercial.services = [];
+  assert.deepEqual(await getPublishedServiceNames('Commercial'), ['Commercial project']);
+});
 test('config never exposes a service-role or secret key even if misconfigured', () => {
   process.env.SUPABASE_URL = 'https://testproject.supabase.co';
   const jwt = Buffer.from(JSON.stringify({ role: 'service_role' })).toString('base64url');

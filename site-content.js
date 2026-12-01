@@ -1,8 +1,10 @@
 import { initialContent, initialServiceArea, normalizeServices, validateLicense, validateServices, validateServiceArea } from './shared/content.mjs';
 import { normalizeWebsite, validateWebsite, PALETTES, FONT_PAIRS, TEXT_FIELDS, validAssetUrl } from './shared/website-editor.mjs';
+import { normalizeCommercial, validateCommercial, viewContent } from './shared/commercial.mjs';
 import { renderLegalLinks } from './legal-links.js';
 
 const isEditorPreview = new URLSearchParams(location.search).get('editor-preview') === '1';
+let heroSwapVersion = 0;
 
 export async function loadSiteContent(original) {
   let content = initialContent(original);
@@ -19,7 +21,8 @@ export async function loadSiteContent(original) {
         ...published.content,
         services: normalizeServices(published.content.services, original.services),
         serviceArea: initialServiceArea({ serviceArea: published.content.serviceArea }),
-        website: normalizeWebsite(published.content.website)
+        website: normalizeWebsite(published.content.website),
+        commercial: normalizeCommercial(published.content.commercial)
       };
     }
   } catch (error) {
@@ -27,6 +30,7 @@ export async function loadSiteContent(original) {
     console.warn('Using original website photos while published content is unavailable.', error.message);
   }
   content.website = normalizeWebsite(content.website);
+  content.commercial = normalizeCommercial(content.commercial);
   document.querySelectorAll('[data-service-area-region]').forEach(element => {
     element.textContent = content.serviceArea.region;
   });
@@ -103,8 +107,26 @@ export function applyWebsite(content) {
   const hero = document.getElementById('homepage-cover');
   if (hero) {
     hero.hidden = !content.hero;
-    if (content.hero) hero.src = content.hero;
-    else hero.removeAttribute('src');
+    const nextHero = content.hero || '';
+    const swapVersion = ++heroSwapVersion;
+    if (nextHero && hero.getAttribute('src') !== nextHero) {
+      const replace = () => {
+        if (swapVersion !== heroSwapVersion) return;
+        hero.classList.add('is-changing');
+        window.setTimeout(() => {
+          if (swapVersion !== heroSwapVersion) return;
+          hero.src = nextHero;
+          hero.alt = content.heroAlt || 'Phoenix Hardscaping Project';
+          requestAnimationFrame(() => hero.classList.remove('is-changing'));
+        }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 170);
+      };
+      const preload = new Image();
+      preload.onload = replace;
+      preload.onerror = replace;
+      preload.src = nextHero;
+    } else if (!nextHero) hero.removeAttribute('src');
+    else hero.classList.remove('is-changing');
+    if (content.heroAlt && hero.getAttribute('src') === nextHero) hero.alt = content.heroAlt;
   }
   const featured = document.getElementById('featured-project-photo');
   if (featured) {
@@ -155,7 +177,9 @@ window.addEventListener('message', event => {
   if (event.data?.type !== 'greatview-editor-preview' || !event.data.content?.website) return;
   const incoming = event.data.content;
   const website = normalizeWebsite(incoming.website);
-  if (validateWebsite(website) || validateServices(incoming.services) || validateServiceArea(incoming.serviceArea) || validateLicense(incoming.license)) return;
+  const commercial = normalizeCommercial(incoming.commercial);
+  if (validateWebsite(website) || validateServices(incoming.services) || validateServiceArea(incoming.serviceArea) || validateLicense(incoming.license) ||
+    (incoming.commercial && validateCommercial(commercial))) return;
   if ((incoming.hero !== null && !validAssetUrl(incoming.hero)) ||
     (incoming.featured !== null && !validAssetUrl(incoming.featured)) ||
     !Array.isArray(incoming.gallery) ||
@@ -165,9 +189,14 @@ window.addEventListener('message', event => {
   const previewContent = {
     ...incoming,
     website,
+    commercial,
     services: originalServices,
     gallery: incoming.gallery
   };
-  applyWebsite(previewContent);
-  window.dispatchEvent(new CustomEvent('greatview-preview-content', { detail: previewContent }));
+  const previewMode = event.data.previewMode === 'commercial' ? 'commercial' : 'residential';
+  const activeContent = viewContent(previewContent, previewMode, { preview: true });
+  applyWebsite(activeContent);
+  window.dispatchEvent(new CustomEvent('greatview-preview-content', {
+    detail: { ...activeContent, previewMode, rootContent: previewContent }
+  }));
 });

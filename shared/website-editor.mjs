@@ -100,6 +100,7 @@ export function validateWebsite(website) {
 }
 export function changedAreas(before, after) {
   const changes = [];
+  if (JSON.stringify(before.commercial) !== JSON.stringify(after.commercial)) changes.push('Commercial view and visibility');
   for (const [key, label] of [['hero','Homepage photo'], ['featured','Featured photo'], ['services','Services and albums'], ['gallery','Project gallery'], ['serviceArea','Service area'], ['license','Business license']]) {
     if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) changes.push(label);
   }
@@ -110,6 +111,7 @@ export function changedAreas(before, after) {
   return changes;
 }
 export function publishErrorMessage(error) {
+  if (error?.code === 'COMMERCIAL_SETUP') return 'Commercial editing needs a one-time database upgrade (commercial.sql). Your local edits are retained and the live website has not changed.';
   if (error?.code === 'LEGAL_SETUP') return 'Legal pages need a one-time database update before they can be saved or published. Ask your website administrator to apply legal-pages.sql. Your edits are still on this device; your live site has not changed.';
   if (error?.code === '40001') return 'Another editor or tab saved a newer version. Keep your changes, then reload before trying again.';
   if (error?.code === '22023') return 'The website content was not accepted. Check all required fields and photo covers. If everything looks correct, ask your website administrator to apply the matching website-editor database update. Your published site has not changed.';

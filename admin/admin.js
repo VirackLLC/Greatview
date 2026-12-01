@@ -4,6 +4,7 @@ import { optimizePhoto } from './photos.js';
 import { renderWebsiteEditor, drawLogo, drawSections, normalizeContent, validateWebsiteSnapshot, sendPreview } from './website-editor.js';
 import { changedAreas, publishErrorMessage } from '../shared/website-editor.mjs';
 import { defaultLegalPages } from '../shared/legal-pages.mjs';
+import { defaultCommercial, normalizeCommercial, validateCommercial, commercialLaunchIssues, COMMERCIAL_REFERENCE } from '../shared/commercial.mjs';
 
 const $ = id => document.getElementById(id);
 let client, user, content, savedContent, publishedContent, version, draftVersion, draftBaseVersion, selected, uploadTarget, draggedId, draggedServiceId, expandedServices = new Set(), originalServices = [];
@@ -12,6 +13,69 @@ let busy = false, dirty = false, authGeneration = 0, recoveryMode = false;
 let isOwner = false, openingSessionId = null, passwordFlow = null;
 const clone = value => JSON.parse(JSON.stringify(value));
 const disabledStates = new WeakMap();
+let editingMode = 'residential';
+function editingContent() {
+  if (editingMode === 'commercial') {
+    if (content.commercial === undefined) content.commercial = defaultCommercial();
+    return content.commercial;
+  }
+  return content;
+}
+function preview() { if (content) sendPreview($('website-preview'), content, editingMode); }
+function drawViewEditor() {
+  const active = editingContent();
+  $('editor').dataset.editingView = editingMode;
+  for (const mode of ['residential', 'commercial']) {
+    $(`edit-${mode}`).setAttribute('aria-pressed', String(editingMode === mode));
+  }
+  renderWebsiteEditor(active.website, () => markDirty(), { commercial: editingMode === 'commercial' });
+  drawSections(active.website, () => markDirty());
+  for (const label of ['brand-title', 'contact-title', 'legal-pages-title']) {
+    $(label).closest('section').hidden = editingMode === 'commercial';
+  }
+  $('commercial-photo-details').hidden = editingMode !== 'commercial';
+  $('commercial-hero-alt').value = editingMode === 'commercial' ? active.heroAlt : '';
+  $('commercial-reference-photo').hidden = editingMode !== 'commercial' || !!active.hero;
+  if (editingMode === 'commercial' && !active.hero) $('commercial-reference-photo').src = COMMERCIAL_REFERENCE;
+  updateCommercialStatus();
+}
+function updateCommercialStatus() {
+  const value = content?.commercial;
+  $('show-commercial').checked = value?.enabled === true;
+  const live = publishedContent?.commercial?.enabled === true;
+  $('commercial-live-status').textContent = live ? 'Live' : 'Hidden';
+  const issues = commercialLaunchIssues(value || defaultCommercial());
+  $('commercial-launch-help').textContent = issues.length
+    ? issues.join(' ') : 'Commercial photos are ready. Save a draft or publish when ready.';
+  $('commercial-pending-status').textContent = Boolean(value?.enabled) === live ? '' :
+    `${value?.enabled ? 'Show' : 'Hide'} Commercial is selected in your working copy. Publish changes to update the live website.`;
+}
+for (const mode of ['residential', 'commercial']) {
+  $(`edit-${mode}`).addEventListener('click', () => {
+    if (busy || !content) return;
+    editingMode = mode; expandedServices.clear(); selected = uploadTarget = draggedId = draggedServiceId = null;
+    $('photo-dialog').close();
+    drawViewEditor(); render(); markDirty();
+  });
+}
+$('show-commercial').addEventListener('change', () => {
+  if (busy || !content) return;
+  if (content.commercial === undefined) content.commercial = defaultCommercial();
+  const enabled = $('show-commercial').checked;
+  const issues = commercialLaunchIssues(content.commercial);
+  if (enabled && issues.length) {
+    $('show-commercial').checked = false;
+    message('editor-status', issues.join(' '), true);
+    updateCommercialStatus(); return;
+  }
+  content.commercial.enabled = enabled;
+  markDirty();
+});
+$('commercial-hero-alt').addEventListener('input', () => {
+  if (editingMode !== 'commercial' || busy) return;
+  editingContent().heroAlt = $('commercial-hero-alt').value;
+  markDirty();
+});
 
 function message(id, text, error = false) {
   $(id).textContent = text;
@@ -30,7 +94,7 @@ function markDirty() {
   $('save-draft').disabled = !dirty || busy;
   $('save').disabled = !unpublished || busy;
   $('discard').disabled = (!dirty && !persistentDraft) || busy;
-  if (content) sendPreview($('website-preview'), content);
+  if (content) { preview(); updateCommercialStatus(); }
 }
 function setBusy(value) {
   busy = value;
@@ -156,9 +220,9 @@ async function openEditor(session) {
         : 'No temporary editor currently has website access.';
       $('remove-temporary-editor').hidden = !temporaryEditorActive;
     }
+    editingMode = 'residential';
     render(); renderServiceArea(); renderLicense();
-    renderWebsiteEditor(content.website, () => { markDirty(); });
-    drawSections(content.website, () => { markDirty(); });
+    drawViewEditor();
     markDirty();
     showPanel('editor');
   } catch (error) {
@@ -293,12 +357,14 @@ $('logout').addEventListener('click', async () => {
 });
 
 function photoUrl(section, key, photoId = null) {
+  const content = editingContent();
   if (section === 'gallery') return content.gallery.find(photo => photo.id === key)?.url;
   if (section === 'services') return content.services.find(service => service.id === key)?.image;
   if (section === 'service-photos') return content.services.find(service => service.id === key)?.photos.find(photo => photo.id === photoId)?.url;
   return content[section];
 }
 function setPhoto(section, key, url, photoId = null) {
+  const content = editingContent();
   if (section === 'gallery') content.gallery.find(photo => photo.id === key).url = url;
   else if (section === 'services') {
     const service = content.services.find(item => item.id === key);
@@ -320,6 +386,7 @@ function button(text, action, label = text) {
   return element;
 }
 function photoCard(section, key, label) {
+  const content = editingContent();
   const url = photoUrl(section, key);
   const card = document.createElement('article');
   card.className = 'photo-card';
@@ -334,7 +401,7 @@ function photoCard(section, key, label) {
   }
   const info = document.createElement('div'); info.className = 'photo-info';
   const title = document.createElement('p'); title.className = 'photo-label'; title.textContent = label; info.append(title);
-  if (url === content.hero || url === content.featured) {
+  if (url && (url === content.hero || url === content.featured)) {
     const badge = document.createElement('span'); badge.className = 'photo-badge';
     badge.textContent = [url === content.hero ? 'Cover' : '', url === content.featured ? 'Featured' : ''].filter(Boolean).join(' · ');
     info.append(badge);
@@ -376,6 +443,7 @@ function photoCard(section, key, label) {
   return card;
 }
 function serviceAdminCard(service, index) {
+  const content = editingContent();
   const card = document.createElement('article');
   card.className = 'service-admin-card';
   card.dataset.serviceId = service.id;
@@ -674,8 +742,9 @@ function servicePhotoCard(service, photo, photoIndex, serviceIndex) {
 }
 
 function cancelService(serviceId) {
-  if (busy || !content) return;
-  const saved = savedContent.services.find(service => service.id === serviceId);
+  if (busy || !user) return;
+  const content = editingContent();
+  const saved = (editingMode === 'commercial' ? savedContent.commercial?.services || [] : savedContent.services).find(service => service.id === serviceId);
   if (!saved) content.services = content.services.filter(service => service.id !== serviceId);
   else {
     const index = content.services.findIndex(service => service.id === serviceId);
@@ -687,6 +756,7 @@ function cancelService(serviceId) {
 }
 
 function renderServices() {
+  const content = editingContent();
   $('services-list').replaceChildren(...content.services.map(serviceAdminCard));
   if (!content.services.length) {
     const empty = document.createElement('p');
@@ -697,6 +767,8 @@ function renderServices() {
   $('add-service').disabled = content.services.length >= MAX_SERVICES || busy;
 }
 function render() {
+  const content = editingContent();
+  $('commercial-reference-photo').hidden = editingMode !== 'commercial' || !!content.hero;
   $('main-photos').replaceChildren(photoCard('hero', null, 'Homepage Cover'));
   renderServices();
   $('featured-photos').replaceChildren(photoCard('featured', null, 'Project Spotlight'));
@@ -707,6 +779,7 @@ function render() {
   }
 }
  $('add-service').addEventListener('click', () => {
+  const content = editingContent();
   if (busy || content.services.length >= MAX_SERVICES) return;
   const service = { id: crypto.randomUUID(), title: '', description: '', icon: SERVICE_ICONS[0], image: null, photos: [], coverPhotoId: null };
   content.services.push(service);
@@ -784,11 +857,11 @@ $('remove-brand-logo').addEventListener('click', () => {
 });
 
 $('website-preview').addEventListener('load', () => {
-  if (content) sendPreview($('website-preview'), content);
+  preview();
 });
 window.addEventListener('message', event => {
   if (event.origin === location.origin && event.source === $('website-preview').contentWindow &&
-    event.data?.type === 'greatview-preview-ready' && content) sendPreview($('website-preview'), content);
+    event.data?.type === 'greatview-preview-ready' && content) preview();
 });
 $('preview-desktop').addEventListener('click', () => {
   $('preview-frame-wrap').classList.remove('mobile-preview');
@@ -805,6 +878,7 @@ $('preview-mobile').addEventListener('click', () => {
   $('preview-desktop').setAttribute('aria-pressed', 'false');
 });
 function openPhoto(section, key, label, photoId = null) {
+  const content = editingContent();
   if (busy) return;
   selected = { section, key, label, photoId };
   $('photo-dialog-title').textContent = label;
@@ -823,6 +897,7 @@ $('close-photo-dialog').addEventListener('click', () => { if (!busy) $('photo-di
 $('photo-dialog').addEventListener('cancel', event => { if (busy) event.preventDefault(); });
 $('replace-photo').addEventListener('click', () => chooseUpload(selected));
 $('delete-photo').addEventListener('click', () => {
+  const content = editingContent();
   if (!confirm('Remove this photo from the website? The uploaded file will remain safely stored until your changes are saved.')) return;
   if (selected.section === 'service-photos') {
     const service = content.services.find(item => item.id === selected.key);
@@ -833,12 +908,14 @@ $('delete-photo').addEventListener('click', () => {
 });
 for (const [id, slot] of [['use-cover', 'hero'], ['use-featured', 'featured']]) {
   $(id).addEventListener('click', () => {
-    content[slot] = photoUrl(selected.section, selected.key);
+    const content = editingContent();
+    content[slot] = photoUrl(selected.section, selected.key, selected.photoId);
     $('photo-dialog').close(); render(); markDirty();
     message('editor-status', `${slot === 'hero' ? 'Homepage cover' : 'Featured project'} selected. Save a draft or publish when ready.`);
   });
 }
  $('use-service-cover').addEventListener('click', () => {
+  const content = editingContent();
   const service = content.services.find(item => item.id === selected.key);
   if (!service || !setServiceCover(service, selected.photoId)) return;
   $('photo-dialog').close(); renderServices(); markDirty();
@@ -854,6 +931,7 @@ function chooseUpload(target) {
 }
 $('add-gallery').addEventListener('click', () => chooseUpload({ section: 'add-gallery' }));
 $('photo-upload').addEventListener('change', async () => {
+  const content = editingContent();
   if (!$('photo-upload').files.length) return;
   const target = { ...uploadTarget };
   const files = [...$('photo-upload').files];
@@ -923,8 +1001,7 @@ $('discard').addEventListener('click', async () => {
     content = clone(publishedContent);
     savedContent = clone(publishedContent);
     render(); renderServiceArea(); renderLicense();
-    renderWebsiteEditor(content.website, () => markDirty());
-    drawSections(content.website, () => markDirty());
+    editingMode = 'residential'; drawViewEditor();
     markDirty();
     message('save-status', 'Unpublished changes were discarded. Your published website is unchanged.');
   } catch (error) {
@@ -932,7 +1009,11 @@ $('discard').addEventListener('click', async () => {
   } finally { setBusy(false); }
 });
 
-function validateSnapshot(snapshot) {
+function validateSnapshot(snapshot, launch = false) {
+  if (Object.hasOwn(snapshot, 'commercial')) {
+    const error = validateCommercial(snapshot.commercial, { launch });
+    if (error) return error;
+  }
   const websiteError = validateWebsiteSnapshot(snapshot.website);
   if (websiteError) return websiteError;
   const servicesError = validateServices(snapshot.services);
@@ -944,6 +1025,7 @@ function validateSnapshot(snapshot) {
 
 async function persistDraft(snapshot) {
   await ensureLegalPagesReady(snapshot);
+  await ensureCommercialReady(snapshot);
   const { data, error } = await client.rpc('save_site_draft', {
     new_content: snapshot,
     expected_draft_version: draftVersion,
@@ -966,6 +1048,14 @@ async function ensureLegalPagesReady(snapshot) {
     throw { code: 'LEGAL_SETUP' };
   }
 }
+async function ensureCommercialReady(snapshot) {
+  if (snapshot.commercial === undefined) return;
+  const { data, error } = await client.rpc('commercial_ready');
+  if (error || data !== true) {
+    if (error && !['PGRST202', '42883', '42P01'].includes(error.code)) throw error;
+    throw { code: 'COMMERCIAL_SETUP' };
+  }
+}
 
 $('save-draft').addEventListener('click', async () => {
   if (!dirty || busy) return;
@@ -976,6 +1066,7 @@ $('save-draft').addEventListener('click', async () => {
   try {
     await persistDraft(snapshot);
     content = snapshot;
+    drawViewEditor(); render();
     markDirty();
     message('save-status', 'Draft saved privately. It is not live yet.');
   } catch (error) {
@@ -990,7 +1081,7 @@ $('save').addEventListener('click', async () => {
     return;
   }
   const snapshot = normalizeContent(content);
-  const validationError = validateSnapshot(snapshot);
+  const validationError = validateSnapshot(snapshot, true);
   if (validationError) { message('save-status', validationError, true); return; }
   const changes = changedAreas(publishedContent, snapshot);
   if (!changes.length) return;
@@ -999,6 +1090,7 @@ $('save').addEventListener('click', async () => {
   let publishedSuccessfully = false;
   try {
     await ensureLegalPagesReady(snapshot);
+    await ensureCommercialReady(snapshot);
     if (dirty) await persistDraft(snapshot);
     message('save-status', 'Publishing your website…');
     const { error } = await client.rpc('publish_site', { new_content: snapshot, expected_version: version });
@@ -1021,8 +1113,7 @@ $('save').addEventListener('click', async () => {
     content = clone(publishedContent);
     savedContent = refreshedDraft.content ? clone(snapshot) : clone(publishedContent);
     render(); renderServiceArea(); renderLicense();
-    renderWebsiteEditor(content.website, () => markDirty());
-    drawSections(content.website, () => markDirty());
+    drawViewEditor();
     markDirty();
     message('save-status', 'Published. Your changes are now live on the website.');
   } catch (error) {

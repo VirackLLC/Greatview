@@ -16,7 +16,7 @@ try {
   run('initdb', ['-D', database, '-A', 'trust', '-U', 'runner', '--no-locale', '--encoding=UTF8']);
   run('pg_ctl', ['-D', database, '-l', path.join(directory, 'postgres.log'), '-o', `-k ${directory} -p 55439 -c listen_addresses=''`, '-w', 'start']);
   started = true;
-  for (const file of ['tests/policy-fixture.sql', 'supabase/setup.sql', 'supabase/website-editor.sql', 'supabase/legal-pages.sql']) run('psql', ['-v', 'ON_ERROR_STOP=1', '-f', file]);
+  for (const file of ['tests/policy-fixture.sql', 'supabase/setup.sql', 'supabase/website-editor.sql', 'supabase/legal-pages.sql', 'supabase/commercial.sql']) run('psql', ['-v', 'ON_ERROR_STOP=1', '-f', file]);
   const seed = spawnSync(process.execPath, ['scripts/print-seed.mjs'], { encoding: 'utf8' });
   if (seed.status) throw new Error('Seed generation failed');
   run('psql', ['-v', 'ON_ERROR_STOP=1'], seed.stdout);
@@ -32,8 +32,16 @@ try {
   run('psql', ['-v', 'ON_ERROR_STOP=1'], editorSeed.stdout);
   run('psql', ['-v', 'ON_ERROR_STOP=1', '-f', 'tests/website-editor-policies.sql']);
   run('psql', ['-v', 'ON_ERROR_STOP=1', '-f', 'tests/legal-pages-policies.sql']);
+  const commercialSeed = spawnSync(process.execPath, ['--input-type=module', '-e', `
+    import { defaultCommercial } from './shared/commercial.mjs';
+    console.log("create table public.test_commercial_seed(doc jsonb); grant select on public.test_commercial_seed to authenticated; insert into public.test_commercial_seed values ($seed$"+JSON.stringify(defaultCommercial())+"$seed$::jsonb);");
+  `], { encoding: 'utf8' });
+  if (commercialSeed.status) throw new Error('Commercial test seed generation failed');
+  run('psql', ['-v', 'ON_ERROR_STOP=1'], commercialSeed.stdout);
+  run('psql', ['-v', 'ON_ERROR_STOP=1', '-f', 'tests/commercial-policies.sql']);
   // Upgrades are safe to rerun without changing the already published website.
   run('psql', ['-v', 'ON_ERROR_STOP=1', '-f', 'supabase/legal-pages.sql']);
+  run('psql', ['-v', 'ON_ERROR_STOP=1', '-f', 'supabase/commercial.sql']);
   console.log('Real PostgreSQL authorization and publishing checks passed. No external database was used.');
 } finally {
   if (started) spawnSync('pg_ctl', ['-D', database, '-m', 'immediate', '-w', 'stop'], { stdio: 'inherit' });

@@ -281,7 +281,7 @@ try {
     });
     await page.locator('header button').click();
     await check(`${name}: quote form lists the currently published services`, async () => {
-      const options = await page.locator('#modal-quote-form select option').allTextContents();
+      const options = await page.locator('#quote-service option').allTextContents();
       expect(options).toEqual(['Pavers', 'Artificial Turf', 'Gravel', 'Outdoor Kitchens', 'Custom Designs']);
     });
     await page.locator('#business-license').scrollIntoViewIfNeeded();
