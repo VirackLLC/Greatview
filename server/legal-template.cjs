@@ -58,12 +58,13 @@ function renderLegalPage({ page, pages, website }) {
   <style>${style}</style>
 </head>
 <body>
+  <a class="legal-skip" href="#legal-content">Skip to main content</a>
   <div class="legal-shell">
     <header class="legal-topline">
       <a class="legal-brand" href="/">${escapeHtml(brandName)}</a>
       <a class="legal-back" href="/">Back to home</a>
     </header>
-    <main class="legal-document">
+    <main id="legal-content" class="legal-document" tabindex="-1">
       <p class="legal-eyebrow">Website information</p>
       <h1>${escapeHtml(title)}</h1>
       <div class="legal-body">${escapeHtml(body)}</div>

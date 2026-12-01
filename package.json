@@ -7,13 +7,15 @@
     "dev": "node scripts/dev.cjs",
     "test": "node --test tests/*.test.cjs",
     "test:policies": "node scripts/test-policies.cjs",
-    "test:browser": "node tests/browser.mjs"
+    "test:browser": "node tests/browser.mjs",
+    "test:accessibility": "node tests/accessibility-browser.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.108.2",
     "resend": "^3.5.0"
   },
   "devDependencies": {
+    "axe-core": "^4.14.1",
     "@playwright/test": "^1.64.1",
     "esbuild": "^0.25.12"
   }

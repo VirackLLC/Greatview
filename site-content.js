@@ -76,8 +76,9 @@ export function applyWebsite(content) {
     element.hidden = rest.length === 0;
   });
   document.querySelectorAll('[data-brand-name]').forEach(element => { element.textContent = website.brand.name; });
+  document.querySelectorAll('[data-home-link]').forEach(element => { element.setAttribute('aria-label', `${website.brand.name} home`); });
   document.querySelectorAll('[data-brand-logo]').forEach(image => {
-    image.alt = website.brand.logo ? website.brand.name : '';
+    image.alt = website.brand.logo && !image.hasAttribute('data-decorative-logo') ? website.brand.name : '';
     image.hidden = website.brand.logo === null;
     if (website.brand.logo) image.src = website.brand.logo;
     else image.removeAttribute('src');

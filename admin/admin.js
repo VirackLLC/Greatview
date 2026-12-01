@@ -78,9 +78,28 @@ $('commercial-hero-alt').addEventListener('input', () => {
 });
 
 function message(id, text, error = false) {
+  $(id).setAttribute('role', error ? 'alert' : 'status');
+  $(id).setAttribute('aria-live', error ? 'assertive' : 'polite');
   $(id).textContent = text;
   $(id).classList.toggle('error', error);
 }
+let pointerFocus = false;
+document.addEventListener('pointerdown', () => { pointerFocus = true; }, true);
+document.addEventListener('keydown', () => { pointerFocus = false; }, true);
+document.addEventListener('focusin', event => {
+  // Do not move the page beneath a mouse/touch drag. This guard is for keyboard focus.
+  if (pointerFocus) return;
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || !target.matches('a,button,input,textarea,select,[tabindex="0"]') ||
+      target.closest('dialog, .save-bar')) return;
+  const bar = $('save-bar');
+  if (!bar || bar.closest('[hidden]')) return;
+  const barBounds = bar.getBoundingClientRect();
+  const bounds = target.getBoundingClientRect();
+  if (barBounds.top > 0 && barBounds.top < innerHeight && bounds.bottom > barBounds.top) {
+    target.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }
+});
 function markDirty() {
   dirty = JSON.stringify(content) !== JSON.stringify(savedContent);
   const unpublished = content && publishedContent && JSON.stringify(content) !== JSON.stringify(publishedContent);
@@ -111,6 +130,8 @@ function setBusy(value) {
 }
 function showPanel(id) {
   for (const panel of ['login-panel', 'password-recovery-panel', 'setup-panel', 'editor', 'loading-status']) $(panel).hidden = panel !== id;
+  const heading = $(id).querySelector('h1, h2');
+  if (heading) { heading.tabIndex = -1; heading.focus(); }
 }
 function showPasswordPanel(flow) {
   passwordFlow = flow;
@@ -390,14 +411,14 @@ function photoCard(section, key, label) {
   const url = photoUrl(section, key);
   const card = document.createElement('article');
   card.className = 'photo-card';
-  const preview = button('', () => url ? openPhoto(section, key, label) : chooseUpload({ section, key }), `${url ? 'Edit' : 'Add'} ${label} photo`);
+  const preview = button('', () => url ? openPhoto(section, key, label) : chooseUpload({ section, key }), url ? `Edit ${label} photo` : `Add photo for ${label}`);
   preview.className = 'photo-preview';
   if (url) {
     const image = new Image(); image.src = url; image.alt = label; image.loading = 'lazy';
     preview.append(image);
   } else {
     preview.classList.add('empty-photo');
-    preview.textContent = '+ Add Photo';
+    preview.textContent = 'Add photo';
   }
   const info = document.createElement('div'); info.className = 'photo-info';
   const title = document.createElement('p'); title.className = 'photo-label'; title.textContent = label; info.append(title);
@@ -453,6 +474,7 @@ function serviceAdminCard(service, index) {
   summary.className = 'service-card-summary';
 
   const summaryButton = button('', () => toggleEditor(), `Edit ${label}`);
+  summaryButton.removeAttribute('aria-label');
   summaryButton.className = 'service-summary-button';
   summaryButton.setAttribute('aria-expanded', String(expanded));
   summaryButton.setAttribute('aria-controls', `service-editor-${service.id}`);
@@ -545,7 +567,6 @@ function serviceAdminCard(service, index) {
   nameInput.addEventListener('input', () => {
     service.title = nameInput.value;
     name.textContent = service.title.trim() || `Service ${index + 1}`;
-    summaryButton.setAttribute('aria-label', `Edit ${name.textContent}`);
     editButton.setAttribute('aria-label', `Edit ${name.textContent}`);
     markDirty();
   });
@@ -583,7 +604,7 @@ function serviceAdminCard(service, index) {
   const albumHeading = document.createElement('div');
   albumHeading.className = 'service-album-heading';
   const albumTitle = document.createElement('div');
-  const albumTitleText = document.createElement('h4');
+  const albumTitleText = document.createElement('h3');
   albumTitleText.id = `service-album-title-${service.id}`;
   albumTitleText.textContent = 'Project photos';
   const albumHint = document.createElement('p');
@@ -604,6 +625,7 @@ function serviceAdminCard(service, index) {
   const albumGrid = document.createElement('div');
   albumGrid.className = 'service-photo-grid';
   albumGrid.setAttribute('aria-label', `${label} project photos`);
+  albumGrid.setAttribute('role', 'group');
   albumGrid.append(...service.photos.map((photo, photoIndex) => servicePhotoCard(service, photo, photoIndex, index)));
   if (!service.photos.length) {
     const empty = document.createElement('p');
@@ -623,7 +645,7 @@ function serviceAdminCard(service, index) {
     expandedServices.delete(service.id);
     renderServices(); markDirty();
     message('editor-status', 'Service removed from your working copy. Save a draft or publish when ready.');
-  }, `Delete ${label}`);
+  }, `Delete service ${label}`);
   remove.className = 'button button-danger';
   actions.append(cancel, remove);
 
@@ -637,7 +659,7 @@ function serviceAdminCard(service, index) {
     renderServices();
     if (expandedServices.has(service.id)) {
       document.querySelector(`#service-editor-${service.id} .service-name-input`)?.focus();
-    }
+    } else document.querySelector(`[data-service-id="${service.id}"] .service-summary-button`)?.focus();
   }
   function move(direction) {
     if (busy || !moveService(content.services, service.id, direction)) return;
@@ -659,6 +681,7 @@ function servicePhotoCard(service, photo, photoIndex, serviceIndex) {
   const coverBadge = document.createElement('span');
   coverBadge.className = 'service-photo-cover-badge';
   coverBadge.textContent = service.coverPhotoId === photo.id ? 'Cover photo' : '';
+  if (coverBadge.textContent) imageButton.setAttribute('aria-label', `View full-size ${service.title} photo ${photoIndex + 1}, Cover photo`);
   imageButton.append(coverBadge);
 
   const captionLabel = document.createElement('label');
@@ -692,7 +715,7 @@ function servicePhotoCard(service, photo, photoIndex, serviceIndex) {
     removeServicePhoto(service, photo.id);
     renderServices(); markDirty();
     message('editor-status', 'Photo removed from your working copy. Save a draft or publish when ready.');
-  }, `Remove ${service.title} photo ${photoIndex + 1}`);
+  }, `Remove photo ${photoIndex + 1} from ${service.title}`);
   remove.className = 'service-photo-remove';
   actions.append(remove);
 

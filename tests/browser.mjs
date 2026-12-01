@@ -36,17 +36,16 @@ try {
     await baseline.getByPlaceholder('Your Name').fill('Browser test');
     await baseline.getByPlaceholder('Phone Number').fill('555-0100');
     await baseline.getByPlaceholder('Email Address').fill('test@example.invalid');
-    let alertMessage = '';
-    baseline.once('dialog', async dialog => { alertMessage = dialog.message(); await dialog.accept(); });
     await baseline.locator('#modal-quote-form button[type=submit]').click();
-    await expect.poll(() => alertMessage).toContain('Email sending is disabled');
+    await expect(baseline.locator('#quote-status')).toContainText('Email sending is disabled');
     await expect(baseline.locator('#success-message')).toBeHidden();
   });
   await baseline.close();
 
-  for (const [name, viewport] of [['mobile', { width: 390, height: 844 }], ['desktop', { width: 1440, height: 1000 }]]) {
+  for (const [name, viewport] of [['mobile', { width: 390, height: 844 }], ['desktop', { width: 1440, height: 1000 }]].filter(([name]) => !process.env.TEST_VIEWPORT || process.env.TEST_VIEWPORT === name)) {
     const context = await browser.newContext({ viewport });
     const page = await context.newPage();
+    page.setDefaultTimeout(20000);
     const failures = [];
     page.on('pageerror', error => failures.push(error.message));
     const role = name === 'desktop' ? 'editor' : 'owner';
@@ -218,7 +217,7 @@ try {
       await expect(newServiceCard.locator('.service-photo-card')).toHaveCount(3);
     }
     page.once('dialog', dialog => dialog.accept());
-    await newServiceCard.locator(`[data-service-photo-id="${middlePhotoId}"]`).getByRole('button', { name: /Remove Outdoor Kitchens photo/ }).click();
+    await newServiceCard.locator(`[data-service-photo-id="${middlePhotoId}"]`).getByRole('button', { name: /Remove photo .* from Outdoor Kitchens/ }).click();
     await expect(newServiceCard.locator('.service-photo-card')).toHaveCount(2);
     for (let move = 0; move < 2; move++) {
       await page.locator(`[data-service-id="${newServiceId}"]`).getByRole('button', { name: 'Move Outdoor Kitchens earlier' }).click();
@@ -226,7 +225,7 @@ try {
     await expect(page.locator('#services-list .service-admin-card').nth(3)).toHaveAttribute('data-service-id', newServiceId);
     await page.locator('[data-service-id="service-4"] .service-edit-toggle').click();
     page.once('dialog', dialog => dialog.accept());
-    await page.locator('[data-service-id="service-4"]').getByRole('button', { name: 'Delete Irrigation' }).click();
+    await page.locator('[data-service-id="service-4"]').getByRole('button', { name: 'Delete service Irrigation' }).click();
     await expect(page.locator('#services-list .service-admin-card')).toHaveCount(5);
 
     page.once('dialog', dialog => dialog.accept());

@@ -16,8 +16,8 @@
   --copper-deep: #925139;
   --copper-wash: #f2e5dc;
   --ink: #292721;
-  --muted: #716d65;
-  --muted-light: #918b81;
+  --muted: #625e55;
+  --muted-light: #686056;
   --paper: #f7f3ed;
   --surface: #fffdfa;
   --sand: #ebe3d8;
@@ -68,6 +68,21 @@ button { color: inherit; }
   transform: translateY(-150%);
 }
 .skip-link:focus { transform: translateY(0); }
+
+/* AA contrast, focus and phone input affordances without changing editor layout. */
+body input::placeholder, body textarea::placeholder { color: #71665c; opacity: 1; }
+body :is(input, textarea, select) { font-size: 16px; border-color: #81776d; }
+body :is(input, textarea, select, button, a, [tabindex]):focus-visible {
+  outline: 3px solid #173f39;
+  outline-offset: 3px;
+}
+:is(input, textarea, select, button, a, [tabindex]) { scroll-margin-block: 24px 15rem; }
+html { scroll-padding-block: 24px 15rem; }
+@media (forced-colors: active) {
+  body :is(input, textarea, select, button, a, [tabindex]):focus-visible { outline: 3px solid Highlight; }
+  .button, input, textarea, select { border: 1px solid ButtonText; }
+}
+@media (max-height: 600px) { .save-bar { position: static !important; } }
 
 .topbar {
   width: min(1120px, calc(100% - 40px));
@@ -556,7 +571,7 @@ input:focus {
 .service-description-field { grid-column: 1 / -1; }
 .service-album { display: grid; gap: 13px; }
 .service-album-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.service-album-heading h4 { margin: 0; font: 500 17px/1.35 var(--serif); }
+.service-album-heading h3 { margin: 0; font: 500 17px/1.35 var(--serif); }
 .service-album-heading p { margin: 4px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .add-service-photos { flex: 0 0 auto; min-height: 44px; }
 .service-upload-feedback { display: grid; gap: 5px; color: var(--copper-deep); font-size: 11px; }
