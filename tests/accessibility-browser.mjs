@@ -51,9 +51,11 @@ try {
       await page.reload({ waitUntil: 'networkidle' });
       await audit(page, `${width}px Residential, ${palette}`);
     }
+    if (width <= 900) await page.locator('#mobile-menu-toggle').click();
     await expect(page.locator('header nav')).toBeVisible();
-    const navTargets = await page.locator('header nav a').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().height));
+    const navTargets = await page.locator('header nav a:visible').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().height));
     expect(navTargets.every(height => height >= 44)).toBe(true);
+    if (width <= 900) await page.keyboard.press('Escape');
     await page.locator('[data-view="commercial"]').click();
     await audit(page, `${width}px Commercial`);
     await page.locator('[data-view="residential"]').click();
